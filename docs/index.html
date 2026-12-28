@@ -1,0 +1,41 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Mandats">
+<link rel="apple-touch-icon" href="icone.png"><title>Mandats</title>
+<style>
+:root{--fond:#f4f7f5;--carte:#fff;--texte:#14231c;--doux:#56685f;--or:#f2c500;--lien:#0a5fa8;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--fond:#0f1a15;--carte:#19271f;--texte:#eef5f1;--doux:#9db1a6;--lien:#7cc0ff}}
+body{margin:0;background:var(--fond);color:var(--texte);font:17px/1.4 -apple-system,sans-serif;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+h1{font-size:32px;margin:20px 0 12px;border-bottom:6px solid var(--or);padding-bottom:6px}
+input{box-sizing:border-box;width:100%;font:inherit;padding:12px;border:1px solid var(--doux);border-radius:10px;background:var(--carte);color:var(--texte)}
+article{background:var(--carte);border-radius:12px;padding:14px;margin:12px 0}
+article.favori{border-left:6px solid var(--or)}
+h2{font-size:17px;margin:4px 0}p{margin:0;color:var(--doux);font-size:15px}
+a{display:inline-block;color:var(--lien);padding:10px 20px 0 0;font-weight:600}
+</style></head><body>
+<h1>Mandats</h1>
+<input id="q" type="search" placeholder="Ville, discipline, date" aria-label="Rechercher">
+<main id="liste"><p>Chargement…</p></main>
+<script>
+let tous=[];
+const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
+function lien(a,texte,url){if(!/^https:\/\//.test(url))return;const l=el('a',texte);l.href=url;l.target='_blank';a.append(l)}
+function afficher(){
+  const q=document.getElementById('q').value.toLowerCase(), zone=document.getElementById('liste');
+  const res=tous.filter(m=>(m.titre+m.date+m.discipline).toLowerCase().includes(q));
+  res.sort((x,y)=>!!y.favori-!!x.favori);
+  zone.replaceChildren(...res.map(m=>{const a=document.createElement('article');
+    if(m.favori){a.className='favori';a.append(el('p','★ Île-de-France'))}
+    a.append(el('p',m.date),el('h2',m.titre),el('p',[m.discipline,m.source].filter(Boolean).join(', ')));
+    lien(a,'Ouvrir le mandat',m.mandat);lien(a,'Détail',m.lien);return a}));
+  if(!res.length)zone.append(el('p','Aucun mandat ne correspond. Modifiez la recherche.'));
+}
+function charger(){
+  fetch('mandats.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()})
+  .then(d=>{tous=d;afficher()})
+  .catch(()=>{document.getElementById('liste').textContent='Liste indisponible. Vérifiez la connexion et que le programme a été lancé une fois.'});
+}
+document.getElementById('q').oninput=afficher;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)charger()});
+charger();
+</script></body></html>
