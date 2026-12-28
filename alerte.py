@@ -135,12 +135,34 @@ def localiser(concours):
         if connus[cle]:
             m["position"] = connus[cle]
 
+def nommer(concours):
+    fichier, connus = Path("docs/mandats.json"), {}
+    if fichier.exists():
+        connus = {str(m.get("position")): m["ville"]
+                  for m in json.loads(fichier.read_text(encoding="utf-8")) if m.get("ville")}
+    for m in concours.values():
+        if not m.get("position") or m.get("commune"):
+            continue
+        cle = str(m["position"])
+        if cle not in connus:
+            try:
+                r = web.get("https://geo.api.gouv.fr/communes", timeout=30,
+                            params={"lat": m["position"][0], "lon": m["position"][1], "fields": "nom"})
+                r.raise_for_status()
+                connus[cle] = r.json()[0]["nom"] if r.json() else ""
+            except requests.RequestException as erreur:
+                print(f"Commune introuvable : {erreur}")
+                continue
+        if connus[cle]:
+            m["ville"] = connus[cle]
+
 def main():
     concours, lues = collecter()
     if not lues:
         sys.exit("Aucune source lisible : vérifiez la connexion ou les filtres.")
     Path("docs").mkdir(exist_ok=True)
     localiser(concours)
+    nommer(concours)
     Path("docs/mandats.json").write_text(json.dumps(list(concours.values()), ensure_ascii=False), encoding="utf-8")
     etat = json.loads(VUS.read_text()) if VUS.exists() else {}
     if not isinstance(etat, dict) or "envoyes" not in etat:
