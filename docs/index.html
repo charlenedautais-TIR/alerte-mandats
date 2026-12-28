@@ -1,7 +1,7 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Mandats">
-<link rel="apple-touch-icon" href="icone.png"><title>Mandats</title>
+<link rel="apple-touch-icon" href="icone.png"><title>Concours</title>
 <style>
 :root{--fond:#f4f7f5;--carte:#fff;--texte:#14231c;--doux:#56685f;--or:#f2c500;--lien:#0a5fa8;color-scheme:light dark}
 @media(prefers-color-scheme:dark){:root{--fond:#0f1a15;--carte:#19271f;--texte:#eef5f1;--doux:#9db1a6;--lien:#7cc0ff}}
@@ -16,7 +16,8 @@ button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#142
 h2{font-size:17px;margin:4px 0}p{margin:0;color:var(--doux);font-size:15px}
 a{display:inline-block;color:var(--lien);padding:10px 20px 0 0;font-weight:600}
 </style></head><body>
-<h1>Mandats</h1>
+<h1>Concours</h1>
+<div id="envoi" hidden><p>Choix à enregistrer : copiez la liste, puis remplacez le contenu du fichier sur GitHub.</p><button id="copier">Copier ma liste</button> <a id="github" target="_blank">Ouvrir GitHub</a></div>
 <input id="q" type="search" placeholder="Ville, discipline, date" aria-label="Rechercher">
 <select id="dep" aria-label="Département"></select>
 <nav id="onglets" aria-label="Disciplines"></nav>
@@ -24,12 +25,22 @@ a{display:inline-block;color:var(--lien);padding:10px 20px 0 0;font-weight:600}
 <script>
 let tous=[], choix='Tous';
 try{choix=localStorage.getItem('discipline')||'Tous'}catch(e){}
+let suivis=new Set(), serveur=new Set();
+const differe=()=>suivis.size!==serveur.size||[...suivis].some(i=>!serveur.has(i));
+function envoi(){document.getElementById('envoi').hidden=!differe()}
+function basculer(id){suivis.has(id)?suivis.delete(id):suivis.add(id);
+  try{localStorage.setItem('suivis',JSON.stringify([...suivis]))}catch(e){}envoi();onglets();afficher()}
+document.getElementById('copier').onclick=e=>navigator.clipboard.writeText([...suivis].join('\n')+'\n')
+  .then(()=>e.target.textContent='Liste copiée').catch(()=>e.target.textContent='Copie impossible');
+const proprio=location.hostname.split('.')[0], depot=location.pathname.split('/')[1];
+document.getElementById('github').href='https://github.com/'+proprio+'/'+depot+'/edit/main/docs/suivis.txt';
 const ONGLETS=[['Tous',/./],['Salle 18 m',/18 ?m|salle/i],['Extérieur',/extérieur|\bTAE/i],['Campagne',/campagne/i],['3D',/\b3d\b/i],['Nature',/nature/i],['Beursault',/beursault/i],['Loisirs et jeunes',/loisir|jeunes|poussin|débutant/i]];
-const classe=(m,nom)=>{const t=m.discipline||m.titre;
+const classe=(m,nom)=>{if(nom==='Suivis')return suivis.has(m.id);
+  const t=m.discipline||m.titre;
   if(nom==='Autres')return !ONGLETS.slice(1).some(o=>o[1].test(t));
   const o=ONGLETS.find(o=>o[0]===nom);return !o||o[1].test(t)};
 function onglets(){
-  document.getElementById('onglets').replaceChildren(...[...ONGLETS.map(o=>o[0]),'Autres'].map(nom=>{
+  document.getElementById('onglets').replaceChildren(...['Suivis',...ONGLETS.map(o=>o[0]),'Autres'].map(nom=>{
     const b=el('button',nom+' ('+tous.filter(m=>classe(m,nom)).length+')');
     b.setAttribute('aria-pressed',nom===choix);
     b.onclick=()=>{choix=nom;try{localStorage.setItem('discipline',nom)}catch(e){}onglets();afficher()};
@@ -41,11 +52,14 @@ function afficher(){
   const q=document.getElementById('q').value.toLowerCase(), zone=document.getElementById('liste');
   const res=tous.filter(m=>(!dep.value||m.departement===dep.value)&&classe(m,choix)&&(m.titre+m.date+m.discipline).toLowerCase().includes(q));
   res.sort((x,y)=>!!y.favori-!!x.favori);
-  zone.replaceChildren(...res.map(m=>{const a=document.createElement('article');
+  zone.replaceChildren(...res.slice(0,100).map(m=>{const a=document.createElement('article');
     if(m.favori){a.className='favori';a.append(el('p','★ Île-de-France'))}
     a.append(el('p',m.date),el('h2',m.titre),el('p',[m.discipline,m.source].filter(Boolean).join(', ')));
+    if(!m.mandat)a.append(el('p','Mandat pas encore disponible'));
+    const b=el('button',suivis.has(m.id)?'Suivi ✓':'Suivre');b.setAttribute('aria-pressed',suivis.has(m.id));b.onclick=()=>basculer(m.id);a.append(b,el('br',''));
     lien(a,'Ouvrir le mandat',m.mandat);lien(a,'Détail',m.lien);return a}));
-  if(!res.length)zone.append(el('p','Aucun mandat ne correspond. Changez d’onglet ou modifiez la recherche.'));
+  if(res.length>100)zone.append(el('p',(res.length-100)+' autres concours : choisissez un département ou précisez la recherche.'));
+  if(!res.length)zone.append(el('p','Aucun concours ne correspond. Changez d’onglet ou modifiez la recherche.'));
 }
 const dep=document.getElementById('dep');
 function departements(){
@@ -56,7 +70,11 @@ function departements(){
 }
 dep.onchange=()=>{try{localStorage.setItem('dep',dep.value)}catch(e){}afficher()};
 function charger(){
-  fetch('mandats.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()})
+  fetch('suivis.txt',{cache:'no-store'}).then(r=>r.ok?r.text():'').catch(()=>'').then(t=>{
+    serveur=new Set(t.split(/\s+/).filter(Boolean));
+    let local=null;try{local=JSON.parse(localStorage.getItem('suivis'))}catch(e){}
+    suivis=new Set(local||serveur);envoi();
+    return fetch('mandats.json',{cache:'no-store'})}).then(r=>{if(!r.ok)throw 0;return r.json()})
   .then(d=>{tous=d;departements();onglets();afficher()})
   .catch(()=>{document.getElementById('liste').textContent='Liste indisponible. Vérifiez la connexion et que le programme a été lancé une fois.'});
 }
