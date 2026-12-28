@@ -3,5 +3,40 @@
     "nom": "CD Essonne",
     "departement": "91",
     "url": "https://archers91.fr/?page_id=2281"
+  },
+  {
+    "nom": "CD Val-de-Marne (salle)",
+    "departement": "94",
+    "format": "cd94",
+    "discipline": "Tir à 18m",
+    "url": "https://arc-cd94.fr/salle/"
+  },
+  {
+    "nom": "CD Val-de-Marne (tae)",
+    "departement": "94",
+    "format": "cd94",
+    "discipline": "Tir à l'arc extérieur",
+    "url": "https://arc-cd94.fr/tae/"
+  },
+  {
+    "nom": "CD Val-de-Marne (nature)",
+    "departement": "94",
+    "format": "cd94",
+    "discipline": "Tir Nature",
+    "url": "https://arc-cd94.fr/nature/"
+  },
+  {
+    "nom": "CD Val-de-Marne (campagne)",
+    "departement": "94",
+    "format": "cd94",
+    "discipline": "Tir en campagne",
+    "url": "https://arc-cd94.fr/campagne/"
+  },
+  {
+    "nom": "CD Val-de-Marne (beursault)",
+    "departement": "94",
+    "format": "cd94",
+    "discipline": "Tir beursault",
+    "url": "https://arc-cd94.fr/beursault/"
   }
 ]

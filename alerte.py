@@ -79,7 +79,8 @@ def collecter():
     sources = {"FFTA": ffta, "Inscript'Arc": inscript}
     for s in json.loads(Path("sources.json").read_text(encoding="utf-8")):
         sources[s["nom"]] = lambda s=s: [{**m, "departement": s.get("departement", "")}
-                                         for m in autres.tableaux(*page(s["url"]))]
+                                         for m in (autres.cd94(*page(s["url"]), s["discipline"]) if s.get("format") == "cd94"
+                                                   else autres.tableaux(*page(s["url"])))]
     mandats, lues = {}, set()
     for source, lire in sources.items():
         try:
@@ -111,7 +112,7 @@ def localiser(concours):
     """Ajoute les coordonnées de la commune (geo.api.gouv.fr), en réutilisant celles déjà trouvées."""
     fichier, connus = Path("docs/mandats.json"), {}
     if fichier.exists():
-        connus = {m["commune"]: m["position"]
+        connus = {m.get("commune"): m["position"]
                   for m in json.loads(fichier.read_text(encoding="utf-8")) if m.get("position")}
     for m in concours.values():
         separateur = " à " if m["id"].startswith("ffta-") else " - "
