@@ -10,29 +10,45 @@ h1{font-size:32px;margin:20px 0 12px;border-bottom:6px solid var(--or);padding-b
 input{box-sizing:border-box;width:100%;font:inherit;padding:12px;border:1px solid var(--doux);border-radius:10px;background:var(--carte);color:var(--texte)}
 article{background:var(--carte);border-radius:12px;padding:14px;margin:12px 0}
 article.favori{border-left:6px solid var(--or)}
+nav{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px}
+button{flex:none;font:inherit;padding:8px 14px;border:1px solid var(--doux);border-radius:20px;background:var(--carte);color:var(--texte)}
+button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#14231c;font-weight:600}
 h2{font-size:17px;margin:4px 0}p{margin:0;color:var(--doux);font-size:15px}
 a{display:inline-block;color:var(--lien);padding:10px 20px 0 0;font-weight:600}
 </style></head><body>
 <h1>Mandats</h1>
 <input id="q" type="search" placeholder="Ville, discipline, date" aria-label="Rechercher">
+<nav id="onglets" aria-label="Disciplines"></nav>
 <main id="liste"><p>Chargement…</p></main>
 <script>
-let tous=[];
+let tous=[], choix='Tous';
+try{choix=localStorage.getItem('discipline')||'Tous'}catch(e){}
+const ONGLETS=[['Tous',/./],['Salle 18 m',/18 ?m|salle/i],['Extérieur',/extérieur|\bTAE/i],['Campagne',/campagne/i],['3D',/\b3d\b/i],['Nature',/nature/i],['Beursault',/beursault/i],['Loisirs et jeunes',/loisir|jeunes|poussin|débutant/i]];
+const classe=(m,nom)=>{const t=m.discipline||m.titre;
+  if(nom==='Autres')return !ONGLETS.slice(1).some(o=>o[1].test(t));
+  const o=ONGLETS.find(o=>o[0]===nom);return !o||o[1].test(t)};
+function onglets(){
+  document.getElementById('onglets').replaceChildren(...[...ONGLETS.map(o=>o[0]),'Autres'].map(nom=>{
+    const b=el('button',nom+' ('+tous.filter(m=>classe(m,nom)).length+')');
+    b.setAttribute('aria-pressed',nom===choix);
+    b.onclick=()=>{choix=nom;try{localStorage.setItem('discipline',nom)}catch(e){}onglets();afficher()};
+    return b}));
+}
 const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
 function lien(a,texte,url){if(!/^https:\/\//.test(url))return;const l=el('a',texte);l.href=url;l.target='_blank';a.append(l)}
 function afficher(){
   const q=document.getElementById('q').value.toLowerCase(), zone=document.getElementById('liste');
-  const res=tous.filter(m=>(m.titre+m.date+m.discipline).toLowerCase().includes(q));
+  const res=tous.filter(m=>classe(m,choix)&&(m.titre+m.date+m.discipline).toLowerCase().includes(q));
   res.sort((x,y)=>!!y.favori-!!x.favori);
   zone.replaceChildren(...res.map(m=>{const a=document.createElement('article');
     if(m.favori){a.className='favori';a.append(el('p','★ Île-de-France'))}
     a.append(el('p',m.date),el('h2',m.titre),el('p',[m.discipline,m.source].filter(Boolean).join(', ')));
     lien(a,'Ouvrir le mandat',m.mandat);lien(a,'Détail',m.lien);return a}));
-  if(!res.length)zone.append(el('p','Aucun mandat ne correspond. Modifiez la recherche.'));
+  if(!res.length)zone.append(el('p','Aucun mandat ne correspond. Changez d’onglet ou modifiez la recherche.'));
 }
 function charger(){
   fetch('mandats.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()})
-  .then(d=>{tous=d;afficher()})
+  .then(d=>{tous=d;onglets();afficher()})
   .catch(()=>{document.getElementById('liste').textContent='Liste indisponible. Vérifiez la connexion et que le programme a été lancé une fois.'});
 }
 document.getElementById('q').oninput=afficher;
