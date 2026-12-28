@@ -8,6 +8,11 @@ import autres
 
 URL = "https://www.ffta.fr/competitions"
 DEPTS = [d.strip().upper() for d in os.getenv("DEPARTEMENTS", "75,77,78,91,92,93,94,95,50,14,61").split(",")]
+if DEPTS == ["TOUS"]:
+    DEPTS = [f"{n:02}" for n in range(1, 96) if n != 20] + ["2A", "2B", "971", "972", "973", "974", "976", "988"]
+# Départements avec une notification par mandat ; les autres sont regroupés en une seule.
+ALERTES = [d.strip() for d in os.getenv("ALERTES", "75,77,78,91,92,93,94,95").split(",")]
+MUETS = ("50", "14", "61")  # visibles dans l'application, sans aucune alerte
 PRIORITE = [d.strip() for d in os.getenv("PRIORITE", "75,77,78,91,92,93,94,95").split(",")]
 DISCIPLINES = [d.strip().lower() for d in os.getenv("DISCIPLINES", "").split(",") if d.strip()]
 TOPIC = os.getenv("NTFY_TOPIC", "")
@@ -16,8 +21,15 @@ web = requests.Session()
 web.headers["User-Agent"] = "AlerteMandats/1.0 (usage personnel)"
 
 def page(url, params=None):
-    r = web.get(url, params=params, timeout=30)
-    r.raise_for_status()
+    for essai in range(3):
+        try:
+            r = web.get(url, params=params, timeout=30)
+            r.raise_for_status()
+            break
+        except requests.RequestException:
+            if essai == 2:
+                raise
+            time.sleep(10)
     time.sleep(2)  # on ménage le site de la fédération
     return BeautifulSoup(r.text, "html.parser"), r.url
 
@@ -119,12 +131,16 @@ def main():
         notifier("Nouvelles zones suivies", f"{len(ajoutes)} mandats déjà en ligne.", URL)
     # Les mandats d'Île-de-France partent en premier, avec une priorité haute.
     for cle, m in sorted(mandats.items(), key=lambda x: not x[1]["favori"]):
-        if cle not in vus:
+        if cle not in vus and (not m["departement"] or m["departement"] in ALERTES):
             etoile = "★ " if m["favori"] else ""
             notifier(f"{etoile}Nouveau mandat : {m['titre']}",
                      f"{m['date']} - {m['discipline']} ({m['source']})", cle, m["favori"])
             vus.add(cle)
             sauver()
+    autres_nouveaux = {c for c in set(mandats) - vus if mandats[c]["departement"] not in MUETS}
+    if autres_nouveaux:
+        notifier("Ailleurs en France", f"{len(autres_nouveaux)} nouveaux mandats dans l'application.", URL)
+    vus.update(mandats)
     sauver()
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 [
-  {"nom": "CD Essonne", "departement": "91", "url": "https://archers91.fr/?page_id=2281"},
-  {"nom": "CD Manche", "departement": "50", "url": "https://www.tiralarc50.fr/Calendriers-TRAPTA"},
-  {"nom": "CD Calvados", "departement": "14", "url": "https://tiralarc-cd14.fr/calendrier-hivernal-2027/"},
-  {"nom": "CR Normandie", "url": "https://tiralarc-normandie.fr/calendrier-hivernal-2027/"}
+  {
+    "nom": "CD Essonne",
+    "departement": "91",
+    "url": "https://archers91.fr/?page_id=2281"
+  }
 ]
