@@ -64,7 +64,7 @@ const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
 function lien(a,texte,url){if(!/^https:\/\//.test(url))return;const l=el('a',texte);l.href=url;l.target='_blank';a.append(l)}
 function afficher(){
   const q=document.getElementById('q').value.toLowerCase(), zone=document.getElementById('liste');
-  const res=tous.filter(m=>(!dep.value||m.departement===dep.value)&&classe(m,choix)&&(m.titre+m.date+m.discipline).toLowerCase().includes(q));
+  const res=tous.filter(m=>(!dep.value||m.departement===dep.value)&&classe(m,choix)&&(m.titre+m.date+m.discipline+ville(m)+lieu(m)).toLowerCase().includes(q));
   res.sort((x,y)=>jour(x).tri-jour(y).tri);
   dessiner(res);
   zone.replaceChildren(...res.slice(0,100).map(fiche));
@@ -75,7 +75,7 @@ const dep=document.getElementById('dep');
 function departements(){
   let garde=dep.value;try{garde=garde||localStorage.getItem('dep')||''}catch(e){}
   const codes=[...new Set(tous.map(m=>m.departement).filter(Boolean))].sort();
-  dep.replaceChildren(new Option('Tous les départements',''),...codes.map(c=>new Option('Département '+c,c)));
+  dep.replaceChildren(new Option('Tous les départements',''),...codes.map(c=>new Option(c+' '+(DEPS[c]||''),c)));
   dep.value=codes.includes(garde)?garde:'';
 }
 dep.onchange=()=>{try{localStorage.setItem('dep',dep.value)}catch(e){}afficher()};
@@ -89,7 +89,7 @@ function dessiner(res){
   res.filter(m=>m.position).forEach(m=>{const k=m.position.join();lieux.set(k,[...(lieux.get(k)||[]),m])});
   lieux.forEach(liste=>{
     const bulle=document.createElement('div');
-    liste.forEach(m=>{const p=el('p',m.date+', '+m.titre+', '+distance(m)+' ');lien(p,'Mandat',m.mandat);
+    liste.forEach(m=>{const p=el('p',ville(m)+', '+(m.discipline||'discipline non précisée')+', '+dates(m)+' ');lien(p,'Mandat',m.mandat);
       const b=el('button',estSuivi(m)?'Suivi ✓':'Suivre');b.onclick=()=>{basculer(m);b.textContent=estSuivi(m)?'Suivi ✓':'Suivre'};
       p.append(b);bulle.append(p)});
     L.circleMarker(liste[0].position,{radius:7,color:'#14231c',weight:1,fillColor:liste.some(m=>m.mandat)?'#e0342f':'#f2c500',fillOpacity:.9}).bindPopup(bulle).addTo(points);
@@ -124,7 +124,7 @@ function grouper(liste){
     g.sort((x,y)=>para(x)-para(y));
     const mandats=[];
     g.forEach(m=>{if(m.mandat&&!mandats.some(x=>x.url===m.mandat))mandats.push({url:m.mandat,nom:para(m)&&!para(g[0])?'Mandat para-tir':mandats.length?'Mandat ('+m.source+')':'Ouvrir le mandat'})});
-    return {...g[0],source:[...new Set(g.map(m=>m.source))].join(' et '),position:(g.find(m=>m.position)||{}).position,ids:g.map(m=>m.id),discipline:[...new Set(g.map(m=>m.discipline))].filter(Boolean).join(' + '),mandats,mandat:mandats[0]?mandats[0].url:''};
+    return {...g[0],source:[...new Set(g.map(m=>m.source))].join(' et '),position:(g.find(m=>m.position)||{}).position,ville:(g.find(m=>m.ville)||{}).ville,commune:(g.find(m=>m.commune)||{}).commune,ids:g.map(m=>m.id),discipline:[...new Set(g.map(m=>m.discipline))].filter(Boolean).join(' + '),mandats,mandat:mandats[0]?mandats[0].url:''};
   });
 }
 // Distance à vol d'oiseau depuis Vitry-sur-Seine.
@@ -134,6 +134,16 @@ function distance(m){
   const a=Math.sin(rad(la-vla)/2)**2+Math.cos(rad(vla))*Math.cos(rad(la))*Math.sin(rad(lo-vlo)/2)**2;
   const km=Math.round(12742*Math.asin(Math.sqrt(a)));
   return km<1?'Moins de 1 km de Vitry-sur-Seine':'Environ '+km+' km de Vitry-sur-Seine';
+}
+const DEPS=Object.fromEntries("01 Ain,02 Aisne,03 Allier,04 Alpes-de-Haute-Provence,05 Hautes-Alpes,06 Alpes-Maritimes,07 Ardèche,08 Ardennes,09 Ariège,10 Aube,11 Aude,12 Aveyron,13 Bouches-du-Rhône,14 Calvados,15 Cantal,16 Charente,17 Charente-Maritime,18 Cher,19 Corrèze,2A Corse-du-Sud,2B Haute-Corse,21 Côte-d’Or,22 Côtes-d’Armor,23 Creuse,24 Dordogne,25 Doubs,26 Drôme,27 Eure,28 Eure-et-Loir,29 Finistère,30 Gard,31 Haute-Garonne,32 Gers,33 Gironde,34 Hérault,35 Ille-et-Vilaine,36 Indre,37 Indre-et-Loire,38 Isère,39 Jura,40 Landes,41 Loir-et-Cher,42 Loire,43 Haute-Loire,44 Loire-Atlantique,45 Loiret,46 Lot,47 Lot-et-Garonne,48 Lozère,49 Maine-et-Loire,50 Manche,51 Marne,52 Haute-Marne,53 Mayenne,54 Meurthe-et-Moselle,55 Meuse,56 Morbihan,57 Moselle,58 Nièvre,59 Nord,60 Oise,61 Orne,62 Pas-de-Calais,63 Puy-de-Dôme,64 Pyrénées-Atlantiques,65 Hautes-Pyrénées,66 Pyrénées-Orientales,67 Bas-Rhin,68 Haut-Rhin,69 Rhône,70 Haute-Saône,71 Saône-et-Loire,72 Sarthe,73 Savoie,74 Haute-Savoie,75 Paris,76 Seine-Maritime,77 Seine-et-Marne,78 Yvelines,79 Deux-Sèvres,80 Somme,81 Tarn,82 Tarn-et-Garonne,83 Var,84 Vaucluse,85 Vendée,86 Vienne,87 Haute-Vienne,88 Vosges,89 Yonne,90 Territoire de Belfort,91 Essonne,92 Hauts-de-Seine,93 Seine-Saint-Denis,94 Val-de-Marne,95 Val-d’Oise,971 Guadeloupe,972 Martinique,973 Guyane,974 La Réunion,976 Mayotte,988 Nouvelle-Calédonie".split(',').map(x=>[x.split(' ')[0],x.slice(x.indexOf(' ')+1)]));
+const REGIONS={'Auvergne-Rhône-Alpes':'01 03 07 15 26 38 42 43 63 69 73 74','Bourgogne-Franche-Comté':'21 25 39 58 70 71 89 90','Bretagne':'22 29 35 56','Centre-Val de Loire':'18 28 36 37 41 45','Corse':'2A 2B','Grand Est':'08 10 51 52 54 55 57 67 68 88','Hauts-de-France':'02 59 60 62 80','Île-de-France':'75 77 78 91 92 93 94 95','Normandie':'14 27 50 61 76','Nouvelle-Aquitaine':'16 17 19 23 24 33 40 47 64 79 86 87','Occitanie':'09 11 12 30 31 32 34 46 48 65 66 81 82','Pays de la Loire':'44 49 53 72 85','Provence-Alpes-Côte d’Azur':'04 05 06 13 83 84','Guadeloupe':'971','Martinique':'972','Guyane':'973','La Réunion':'974','Mayotte':'976','Nouvelle-Calédonie':'988'};
+const region=c=>Object.keys(REGIONS).find(r=>REGIONS[r].split(' ').includes(c))||'';
+const ville=m=>m.ville||(m.commune?m.commune.split('|')[1]:'')||m.titre;
+const lieu=m=>DEPS[m.departement]?region(m.departement)+', '+DEPS[m.departement]+' ('+m.departement+')':'Département non précisé';
+function dates(m){
+  const p=periode(m.date);if(!p)return m.date;
+  const f=n=>n%100+' '+PLEINS[Math.floor(n/100)%100-1]+' '+Math.floor(n/10000);
+  return p[0]===p[1]?f(p[0]):'Du '+f(p[0])+' au '+f(p[1]);
 }
 const estSuivi=m=>m.ids.every(i=>suivis.has(i));
 const MOIS=['janv','févr','mars','avr','mai','juin','juil','août','sept','oct','nov','déc'];
@@ -162,10 +172,10 @@ function fiche(m){
   bloc.className='jour';actions.className='actions';
   const teinte=TEINTES.find(t=>t[0].test(m.discipline||m.titre));if(teinte)bloc.style.setProperty('--teinte',teinte[1]);
   bloc.append(el('b',d.j||'?'),el('span',d.j?MOIS[d.mo]:''));
-  const etat=el('p',m.mandat?'Mandat disponible':'Mandat pas encore disponible');etat.className=m.mandat?'etat ok':'etat';
-  corps.append(el('h2',m.titre),el('p',m.date),el('p',distance(m)),el('p',[m.discipline,m.source].filter(Boolean).join(', ')),etat);
+    corps.append(el('h2',ville(m)),el('p',lieu(m)),el('p',m.discipline||'Discipline non précisée'),el('p',dates(m)),el('p',distance(m)));
+  if(!m.mandat)corps.append(el('p','Mandat pas encore disponible'));
   const b=el('button',estSuivi(m)?'Suivi ✓':'Suivre');b.setAttribute('aria-pressed',estSuivi(m));b.onclick=()=>basculer(m);
-  actions.append(b);m.mandats.forEach(x=>lien(actions,x.nom,x.url));lien(actions,'Détail',m.lien);
+  actions.append(b);m.mandats.forEach(x=>lien(actions,x.nom,x.url));
   corps.append(actions);a.append(bloc,corps);return a;
 }
 function charger(){
