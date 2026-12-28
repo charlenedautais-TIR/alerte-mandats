@@ -7,7 +7,7 @@
 @media(prefers-color-scheme:dark){:root{--fond:#0f1a15;--carte:#19271f;--texte:#eef5f1;--doux:#9db1a6;--lien:#7cc0ff}}
 body{margin:0;background:var(--fond);color:var(--texte);font:17px/1.4 -apple-system,sans-serif;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
 h1{font-size:32px;margin:20px 0 12px;border-bottom:6px solid var(--or);padding-bottom:6px}
-input{box-sizing:border-box;width:100%;font:inherit;padding:12px;border:1px solid var(--doux);border-radius:10px;background:var(--carte);color:var(--texte)}
+select,input{margin-bottom:8px;box-sizing:border-box;width:100%;font:inherit;padding:12px;border:1px solid var(--doux);border-radius:10px;background:var(--carte);color:var(--texte)}
 article{background:var(--carte);border-radius:12px;padding:14px;margin:12px 0}
 article.favori{border-left:6px solid var(--or)}
 nav{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px}
@@ -18,6 +18,7 @@ a{display:inline-block;color:var(--lien);padding:10px 20px 0 0;font-weight:600}
 </style></head><body>
 <h1>Mandats</h1>
 <input id="q" type="search" placeholder="Ville, discipline, date" aria-label="Rechercher">
+<select id="dep" aria-label="Département"></select>
 <nav id="onglets" aria-label="Disciplines"></nav>
 <main id="liste"><p>Chargement…</p></main>
 <script>
@@ -38,7 +39,7 @@ const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
 function lien(a,texte,url){if(!/^https:\/\//.test(url))return;const l=el('a',texte);l.href=url;l.target='_blank';a.append(l)}
 function afficher(){
   const q=document.getElementById('q').value.toLowerCase(), zone=document.getElementById('liste');
-  const res=tous.filter(m=>classe(m,choix)&&(m.titre+m.date+m.discipline).toLowerCase().includes(q));
+  const res=tous.filter(m=>(!dep.value||m.departement===dep.value)&&classe(m,choix)&&(m.titre+m.date+m.discipline).toLowerCase().includes(q));
   res.sort((x,y)=>!!y.favori-!!x.favori);
   zone.replaceChildren(...res.map(m=>{const a=document.createElement('article');
     if(m.favori){a.className='favori';a.append(el('p','★ Île-de-France'))}
@@ -46,9 +47,17 @@ function afficher(){
     lien(a,'Ouvrir le mandat',m.mandat);lien(a,'Détail',m.lien);return a}));
   if(!res.length)zone.append(el('p','Aucun mandat ne correspond. Changez d’onglet ou modifiez la recherche.'));
 }
+const dep=document.getElementById('dep');
+function departements(){
+  let garde=dep.value;try{garde=garde||localStorage.getItem('dep')||''}catch(e){}
+  const codes=[...new Set(tous.map(m=>m.departement).filter(Boolean))].sort();
+  dep.replaceChildren(new Option('Tous les départements',''),...codes.map(c=>new Option('Département '+c,c)));
+  dep.value=codes.includes(garde)?garde:'';
+}
+dep.onchange=()=>{try{localStorage.setItem('dep',dep.value)}catch(e){}afficher()};
 function charger(){
   fetch('mandats.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()})
-  .then(d=>{tous=d;onglets();afficher()})
+  .then(d=>{tous=d;departements();onglets();afficher()})
   .catch(()=>{document.getElementById('liste').textContent='Liste indisponible. Vérifiez la connexion et que le programme a été lancé une fois.'});
 }
 document.getElementById('q').oninput=afficher;
