@@ -156,7 +156,7 @@ def main():
         m = concours.get(cle)
         if m and m["mandat"] and f"{cle} {m['mandat']}" not in envoyes:
             notifier(f"Mandat disponible : {m['titre']}", f"{m['date']} - {m['discipline']}",
-                     m["mandat"], m["favori"])
+                     m["mandat"])
             envoyes.add(f"{cle} {m['mandat']}")
             sauver()
     sauver()
