@@ -25,11 +25,12 @@ def tableaux(soup, base):
             jours = " - ".join(dict.fromkeys(v for k, v in ligne.items() if k.startswith("date") and v))
             if not ligne or passe(jours):
                 continue
-            for a in tr.find_all("a", href=True):
-                if MOT.fullmatch(a.get_text(strip=True)):
-                    url = urljoin(base, a["href"])
-                    yield {"titre": f"{champ('épreuve')} - {champ('lieu')}", "date": jours,
-                           "discipline": champ("discipline"), "lien": base, "mandat": url}
+            if not champ("épreuve"):
+                continue
+            mandat = next((urljoin(base, a["href"]) for a in tr.find_all("a", href=True)
+                           if MOT.fullmatch(a.get_text(strip=True))), "")
+            yield {"titre": f"{champ('épreuve')} - {champ('lieu')}", "date": jours,
+                   "discipline": champ("discipline"), "lien": base, "mandat": mandat}
 
 def inscriptarc(soup, base, depts):
     """Le département se déduit du numéro d'affiliation du club organisateur."""
