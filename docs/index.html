@@ -104,32 +104,43 @@ vue.onclick=()=>{
     points=L.layerGroup().addTo(carte)}
   afficher();
 };
-// Un seul concours pour le tir et le para-tir de mêmes nom, date, lieu et distance.
+// Une seule fiche par concours : tir et para-tir, quelle que soit la source.
 function grouper(liste){
   const groupes=new Map();
   liste.forEach(m=>{
     const famille=m.discipline.toLowerCase().replace(/para[- ]?tir( à l['’]arc)?/,'').replace(/tir à l['’]arc|tir|(^|\s)(à|en)(?=\s)/g,'').trim();
-    const nom=m.titre.toLowerCase().replace(/\bpara([- ]?tir)?\b/g,'').replace(/[^a-zà-ÿ0-9]/g,'');
-    const cle=[m.source,m.departement,m.date,nom,famille].join('|');
+    const nom=sansAccent(m.titre).replace(/\sa\s/g,' ').replace(/\bpara([- ]?tir)?\b/g,'').replace(/[^a-z0-9]/g,'');
+    const cle=[m.departement,String(periode(m.date)||m.date),nom,famille].join('|');
     groupes.set(cle,[...(groupes.get(cle)||[]),m]);
   });
   return [...groupes.values()].map(g=>{
     const para=m=>/para/i.test(m.discipline);
     g.sort((x,y)=>para(x)-para(y));
     const mandats=[];
-    g.forEach(m=>{if(m.mandat&&!mandats.some(x=>x.url===m.mandat))mandats.push({url:m.mandat,nom:para(m)&&!para(g[0])?'Mandat para-tir':'Ouvrir le mandat'})});
-    return {...g[0],ids:g.map(m=>m.id),discipline:[...new Set(g.map(m=>m.discipline))].filter(Boolean).join(' + '),mandats,mandat:mandats[0]?mandats[0].url:''};
+    g.forEach(m=>{if(m.mandat&&!mandats.some(x=>x.url===m.mandat))mandats.push({url:m.mandat,nom:para(m)&&!para(g[0])?'Mandat para-tir':mandats.length?'Mandat ('+m.source+')':'Ouvrir le mandat'})});
+    return {...g[0],source:[...new Set(g.map(m=>m.source))].join(' et '),position:(g.find(m=>m.position)||{}).position,ids:g.map(m=>m.id),discipline:[...new Set(g.map(m=>m.discipline))].filter(Boolean).join(' + '),mandats,mandat:mandats[0]?mandats[0].url:''};
   });
 }
 const estSuivi=m=>m.ids.every(i=>suivis.has(i));
 const MOIS=['janv','févr','mars','avr','mai','juin','juil','août','sept','oct','nov','déc'];
 const PLEINS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const sansAccent=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const NOMS=PLEINS.map(sansAccent);
+function periode(texte){
+  const t=sansAccent(texte), iso=(a,m,j)=>a*10000+m*100+j;
+  let v=[...t.matchAll(/(\d{4})-(\d\d)-(\d\d)/g)].map(r=>iso(+r[1],+r[2],+r[3]));
+  if(!v.length)v=[...t.matchAll(/(\d\d)\/(\d\d)\/(\d{4})/g)].map(r=>iso(+r[3],+r[2],+r[1]));
+  if(!v.length){
+    let mois=0,an=0;
+    v=[...t.matchAll(/\b(\d{1,2})(?:er)?\b(?:\s+([a-z]+))?(?:\s+(\d{4}))?/g)].reverse().map(r=>{
+      const m=NOMS.indexOf(r[2])+1;if(r[3])an=+r[3];if(m){if(mois&&m>mois&&!r[3])an--;mois=m}
+      return mois&&an?iso(an,mois,+r[1]):0}).filter(Boolean);
+  }
+  return v.length?[Math.min(...v),Math.max(...v)]:null;
+}
 function jour(m){
-  const d=m.date.toLowerCase();let j,mo,an,r;
-  if(r=d.match(/(\d{4})-(\d\d)-(\d\d)/)){an=+r[1];mo=r[2]-1;j=+r[3]}
-  else if(r=d.match(/(\d\d)\/(\d\d)\/(\d{4})/)){j=+r[1];mo=r[2]-1;an=+r[3]}
-  else{j=+(d.match(/\d+/)||[0])[0];mo=PLEINS.findIndex(x=>d.includes(x));an=+(d.match(/20\d\d/)||[0])[0]}
-  return j&&mo>=0?{j,mo,tri:an*10000+mo*100+j}:{tri:1e9};
+  const p=periode(m.date);
+  return p?{j:p[0]%100,mo:Math.floor(p[0]/100)%100-1,tri:p[0]}:{tri:1e9};
 }
 const TEINTES=[[/18 ?m|salle/i,'#1565a8'],[/extérieur|\bTAE/i,'#b3261e'],[/campagne|nature|3d/i,'#2e6b3f'],[/beursault/i,'#6b3f8f'],[/loisir|jeunes|débutant/i,'#8a5a00']];
 function fiche(m){
