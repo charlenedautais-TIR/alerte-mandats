@@ -51,7 +51,7 @@ def inscriptarc(soup, base, depts):
             yield {"titre": titre.get_text(" ", strip=True), "date": jours, "discipline": "",
                    "lien": base, "mandat": urljoin(base, a["href"])}
 
-MOIS = ["janv", "f[ée]vr", "mars", "avr", "mai", "juin", "juil", "ao[ûu]t", "sept", "oct", "nov", "d[ée]c"]
+MOIS = ["jan", "f[ée]v", "mars", "avr", "mai", "juin", "juil", "ao[ûu]t", "sept", "oct", "nov", "d[ée]c"]
 
 def jours_en_lettres(texte):
     """« 31 Octobre et 1 Novembre 2026 » devient « 2026-10-31 - 2026-11-01 »."""
@@ -88,3 +88,27 @@ def cd94(soup, base, discipline):
         if gps:
             m["position"] = [float(gps[1]), float(gps[2])]
         yield m
+
+DISCIPLINES = [(r"beursault", "Tir beursault"), (r"campagne", "Tir en campagne"), (r"nature", "Tir Nature"),
+               (r"\b3d\b", "Tir 3d"), (r"18 ?m|salle", "Tir à 18m"), (r"\btae\b|extérieur", "Tir à l'arc extérieur")]
+
+def liste(soup, base):
+    """Pages sans format commun : chaque lien « Mandat » avec la date de sa ligne."""
+    for a in soup.find_all("a", href=True):
+        if not re.fullmatch(r"mandats?", a.get_text(strip=True), re.I):
+            continue
+        bloc = a.find_parent("tr") or a.find_parent(["li", "p"])
+        if not bloc or len(bloc.find_all("a", string=re.compile(r"^\s*mandats?\s*$", re.I))) > 1:
+            continue
+        texte = " ".join(bloc.get_text(" ", strip=True).split())
+        chiffres = re.findall(r"(\d\d)/(\d\d)/(20\d\d|\d\d)", texte)
+        if chiffres:
+            jours = " - ".join(sorted({f"{2000 + int(an) % 100}-{mo}-{j}" for j, mo, an in chiffres}))
+        else:
+            jours = jours_en_lettres(texte)
+        if not jours or passe(jours):
+            continue
+        titre = re.sub(r"\d\d/\d\d/(20)?\d\d|\b(mandats?|résultats?|classement|règlement)\b|_\d+_", " ", texte, flags=re.I)
+        discipline = next((nom for motif, nom in DISCIPLINES if re.search(motif, texte, re.I)), "")
+        yield {"titre": " ".join(titre.split())[:90], "date": jours, "discipline": discipline,
+               "lien": base, "mandat": urljoin(base, a["href"])}

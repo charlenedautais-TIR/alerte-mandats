@@ -80,6 +80,7 @@ def collecter():
     for s in json.loads(Path("sources.json").read_text(encoding="utf-8")):
         sources[s["nom"]] = lambda s=s: [{**m, "departement": s.get("departement", "")}
                                          for m in (autres.cd94(*page(s["url"]), s["discipline"]) if s.get("format") == "cd94"
+                                                   else autres.liste(*page(s["url"])) if s.get("format") == "liste"
                                                    else autres.tableaux(*page(s["url"])))]
     mandats, lues = {}, set()
     for source, lire in sources.items():

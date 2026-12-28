@@ -38,5 +38,23 @@
     "format": "cd94",
     "discipline": "Tir beursault",
     "url": "https://arc-cd94.fr/beursault/"
+  },
+  {
+    "nom": "CD Seine-et-Marne",
+    "departement": "77",
+    "format": "liste",
+    "url": "https://www.archersdu77.fr/"
+  },
+  {
+    "nom": "CD Yvelines",
+    "departement": "78",
+    "format": "liste",
+    "url": "https://www.archers78.fr/Mandats.html"
+  },
+  {
+    "nom": "CD Hauts-de-Seine",
+    "departement": "92",
+    "format": "liste",
+    "url": "https://tiralarc92.youngtech.fr/vie-sportive/"
   }
 ]
