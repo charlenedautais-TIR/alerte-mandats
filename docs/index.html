@@ -2,7 +2,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Mandats">
 <link rel="apple-touch-icon" href="icone.png"><title>Concours</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
+#carte{height:65vh;border-radius:12px;margin:12px 0}[hidden]{display:none!important}.leaflet-popup-content{max-height:220px;overflow:auto;color:#14231c}
 :root{--fond:#f4f7f5;--carte:#fff;--texte:#14231c;--doux:#56685f;--or:#f2c500;--lien:#0a5fa8;color-scheme:light dark}
 @media(prefers-color-scheme:dark){:root{--fond:#0f1a15;--carte:#19271f;--texte:#eef5f1;--doux:#9db1a6;--lien:#7cc0ff}}
 body{margin:0;background:var(--fond);color:var(--texte);font:17px/1.4 -apple-system,sans-serif;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
@@ -21,6 +24,8 @@ a{display:inline-block;color:var(--lien);padding:10px 20px 0 0;font-weight:600}
 <input id="q" type="search" placeholder="Ville, discipline, date" aria-label="Rechercher">
 <select id="dep" aria-label="Département"></select>
 <nav id="onglets" aria-label="Disciplines"></nav>
+<button id="vue">Voir la carte</button>
+<div id="carte" hidden></div>
 <main id="liste"><p>Chargement…</p></main>
 <script>
 let tous=[], choix='Tous';
@@ -29,7 +34,7 @@ let suivis=new Set(), serveur=new Set();
 const differe=()=>suivis.size!==serveur.size||[...suivis].some(i=>!serveur.has(i));
 function envoi(){document.getElementById('envoi').hidden=!differe()}
 function basculer(id){suivis.has(id)?suivis.delete(id):suivis.add(id);
-  try{localStorage.setItem('suivis',JSON.stringify([...suivis]))}catch(e){}envoi();onglets();afficher()}
+  try{localStorage.setItem('suivis',JSON.stringify([...suivis]))}catch(e){}envoi();onglets();if(zoneCarte.hidden)afficher()}
 document.getElementById('copier').onclick=e=>navigator.clipboard.writeText([...suivis].join('\n')+'\n')
   .then(()=>e.target.textContent='Liste copiée').catch(()=>e.target.textContent='Copie impossible');
 const proprio=location.hostname.split('.')[0], depot=location.pathname.split('/')[1];
@@ -52,6 +57,7 @@ function afficher(){
   const q=document.getElementById('q').value.toLowerCase(), zone=document.getElementById('liste');
   const res=tous.filter(m=>(!dep.value||m.departement===dep.value)&&classe(m,choix)&&(m.titre+m.date+m.discipline).toLowerCase().includes(q));
   res.sort((x,y)=>!!y.favori-!!x.favori);
+  dessiner(res);
   zone.replaceChildren(...res.slice(0,100).map(m=>{const a=document.createElement('article');
     if(m.favori){a.className='favori';a.append(el('p','★ Île-de-France'))}
     a.append(el('p',m.date),el('h2',m.titre),el('p',[m.discipline,m.source].filter(Boolean).join(', ')));
@@ -69,6 +75,30 @@ function departements(){
   dep.value=codes.includes(garde)?garde:'';
 }
 dep.onchange=()=>{try{localStorage.setItem('dep',dep.value)}catch(e){}afficher()};
+let carte=null, points=null;
+const vue=document.getElementById('vue'), zoneCarte=document.getElementById('carte');
+if(!window.L)vue.hidden=true;
+function dessiner(res){
+  if(zoneCarte.hidden)return;
+  points.clearLayers();
+  const lieux=new Map();
+  res.filter(m=>m.position).forEach(m=>{const k=m.position.join();lieux.set(k,[...(lieux.get(k)||[]),m])});
+  lieux.forEach(liste=>{
+    const bulle=document.createElement('div');
+    liste.forEach(m=>{const p=el('p',m.date+', '+m.titre+' ');lien(p,'Mandat',m.mandat);
+      const b=el('button',suivis.has(m.id)?'Suivi ✓':'Suivre');b.onclick=()=>{basculer(m.id);b.textContent=suivis.has(m.id)?'Suivi ✓':'Suivre'};
+      p.append(b);bulle.append(p)});
+    L.circleMarker(liste[0].position,{radius:7,color:'#14231c',weight:1,fillColor:liste.some(m=>m.mandat)?'#e0342f':'#f2c500',fillOpacity:.9}).bindPopup(bulle).addTo(points);
+  });
+}
+vue.onclick=()=>{
+  zoneCarte.hidden=!zoneCarte.hidden;document.getElementById('liste').hidden=!zoneCarte.hidden;
+  vue.textContent=zoneCarte.hidden?'Voir la carte':'Voir la liste';
+  if(!zoneCarte.hidden&&!carte){carte=L.map('carte').setView([46.6,2.4],5);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:18}).addTo(carte);
+    points=L.layerGroup().addTo(carte)}
+  afficher();
+};
 function charger(){
   fetch('suivis.txt',{cache:'no-store'}).then(r=>r.ok?r.text():'').catch(()=>'').then(t=>{
     serveur=new Set(t.split(/\s+/).filter(Boolean));
