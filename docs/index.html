@@ -5,19 +5,29 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
-#carte{height:65vh;border-radius:12px;margin:12px 0}[hidden]{display:none!important}.leaflet-popup-content{max-height:220px;overflow:auto;color:#14231c}
-:root{--fond:#f4f7f5;--carte:#fff;--texte:#14231c;--doux:#56685f;--or:#f2c500;--lien:#0a5fa8;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--fond:#0f1a15;--carte:#19271f;--texte:#eef5f1;--doux:#9db1a6;--lien:#7cc0ff}}
-body{margin:0;background:var(--fond);color:var(--texte);font:17px/1.4 -apple-system,sans-serif;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
-h1{font-size:32px;margin:20px 0 12px;border-bottom:6px solid var(--or);padding-bottom:6px}
-select,input{margin-bottom:8px;box-sizing:border-box;width:100%;font:inherit;padding:12px;border:1px solid var(--doux);border-radius:10px;background:var(--carte);color:var(--texte)}
-article{background:var(--carte);border-radius:12px;padding:14px;margin:12px 0}
-article.favori{border-left:6px solid var(--or)}
-nav{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px}
-button{flex:none;font:inherit;padding:8px 14px;border:1px solid var(--doux);border-radius:20px;background:var(--carte);color:var(--texte)}
-button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#14231c;font-weight:600}
-h2{font-size:17px;margin:4px 0}p{margin:0;color:var(--doux);font-size:15px}
-a{display:inline-block;color:var(--lien);padding:10px 20px 0 0;font-weight:600}
+:root{--fond:#eef2f0;--carte:#fff;--texte:#122019;--doux:#52645b;--trait:#d5ded9;--or:#f2c500;--vert:#0f3d2e;--lien:#0a5fa8;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--fond:#0c1511;--carte:#17241e;--texte:#f0f6f3;--doux:#a3b7ad;--trait:#2c3d35;--lien:#85c4ff;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--fond);color:var(--texte);font:17px/1.4 -apple-system,sans-serif;padding:0 16px env(safe-area-inset-bottom)}
+h1{margin:0 -16px 14px;padding:calc(env(safe-area-inset-top) + 18px) 16px 16px;background:var(--vert);color:#fff;font-size:34px;border-bottom:6px solid var(--or)}
+input,select,button,#github{font:inherit;min-height:46px;border:1px solid var(--trait);border-radius:12px;background:var(--carte);color:var(--texte)}
+input,select{width:100%;padding:0 12px;margin-bottom:8px}
+button{flex:none;padding:0 16px;font-weight:600}
+button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#122019}
+nav{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px}
+#vue{width:100%;background:var(--vert);border-color:var(--vert);color:#fff}
+article{display:grid;grid-template-columns:62px minmax(0,1fr);gap:14px;background:var(--carte);border-radius:16px;padding:14px;margin:12px 0}
+article.favori{outline:2px solid var(--or)}
+.jour{align-self:start;text-align:center;border-radius:12px;padding:8px 0;background:var(--teinte,#52645b);color:#fff}
+.jour b{display:block;font-size:26px;line-height:1.1}
+h2{font-size:18px;line-height:1.25;margin:0 0 4px;overflow-wrap:anywhere}
+p{margin:0 0 4px;color:var(--doux);font-size:15px}
+.etat{font-weight:600}.etat.ok{color:var(--lien)}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:10px}
+a{color:var(--lien);font-weight:600}#github{display:inline-flex;align-items:center;padding:0 16px}
+#envoi{background:var(--carte);border:2px solid var(--or);border-radius:16px;padding:12px;margin:12px 0}
+#carte{height:65vh;border-radius:16px;margin:12px 0}
+.leaflet-popup-content{max-height:220px;overflow:auto;color:#122019}.leaflet-popup-content p{color:#122019}
 </style></head><body>
 <h1>Concours</h1>
 <div id="envoi" hidden><p>Choix à enregistrer : copiez la liste, puis remplacez le contenu du fichier sur GitHub.</p><button id="copier">Copier ma liste</button> <a id="github" target="_blank">Ouvrir GitHub</a></div>
@@ -56,14 +66,9 @@ function lien(a,texte,url){if(!/^https:\/\//.test(url))return;const l=el('a',tex
 function afficher(){
   const q=document.getElementById('q').value.toLowerCase(), zone=document.getElementById('liste');
   const res=tous.filter(m=>(!dep.value||m.departement===dep.value)&&classe(m,choix)&&(m.titre+m.date+m.discipline).toLowerCase().includes(q));
-  res.sort((x,y)=>!!y.favori-!!x.favori);
+  res.sort((x,y)=>!!y.favori-!!x.favori||jour(x).tri-jour(y).tri);
   dessiner(res);
-  zone.replaceChildren(...res.slice(0,100).map(m=>{const a=document.createElement('article');
-    if(m.favori){a.className='favori';a.append(el('p','★ Île-de-France'))}
-    a.append(el('p',m.date),el('h2',m.titre),el('p',[m.discipline,m.source].filter(Boolean).join(', ')));
-    if(!m.mandat)a.append(el('p','Mandat pas encore disponible'));
-    const b=el('button',suivis.has(m.id)?'Suivi ✓':'Suivre');b.setAttribute('aria-pressed',suivis.has(m.id));b.onclick=()=>basculer(m.id);a.append(b,el('br',''));
-    lien(a,'Ouvrir le mandat',m.mandat);lien(a,'Détail',m.lien);return a}));
+  zone.replaceChildren(...res.slice(0,100).map(fiche));
   if(res.length>100)zone.append(el('p',(res.length-100)+' autres concours : choisissez un département ou précisez la recherche.'));
   if(!res.length)zone.append(el('p','Aucun concours ne correspond. Changez d’onglet ou modifiez la recherche.'));
 }
@@ -99,6 +104,28 @@ vue.onclick=()=>{
     points=L.layerGroup().addTo(carte)}
   afficher();
 };
+const MOIS=['janv','févr','mars','avr','mai','juin','juil','août','sept','oct','nov','déc'];
+const PLEINS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+function jour(m){
+  const d=m.date.toLowerCase();let j,mo,an,r;
+  if(r=d.match(/(\d{4})-(\d\d)-(\d\d)/)){an=+r[1];mo=r[2]-1;j=+r[3]}
+  else if(r=d.match(/(\d\d)\/(\d\d)\/(\d{4})/)){j=+r[1];mo=r[2]-1;an=+r[3]}
+  else{j=+(d.match(/\d+/)||[0])[0];mo=PLEINS.findIndex(x=>d.includes(x));an=+(d.match(/20\d\d/)||[0])[0]}
+  return j&&mo>=0?{j,mo,tri:an*10000+mo*100+j}:{tri:1e9};
+}
+const TEINTES=[[/18 ?m|salle/i,'#1565a8'],[/extérieur|\bTAE/i,'#b3261e'],[/campagne|nature|3d/i,'#2e6b3f'],[/beursault/i,'#6b3f8f'],[/loisir|jeunes|débutant/i,'#8a5a00']];
+function fiche(m){
+  const a=document.createElement('article'), bloc=el('div',''), corps=el('div',''), actions=el('div',''), d=jour(m);
+  bloc.className='jour';actions.className='actions';
+  const teinte=TEINTES.find(t=>t[0].test(m.discipline||m.titre));if(teinte)bloc.style.setProperty('--teinte',teinte[1]);
+  bloc.append(el('b',d.j||'?'),el('span',d.j?MOIS[d.mo]:''));
+  if(m.favori){a.className='favori';corps.append(el('p','★ Île-de-France'))}
+  const etat=el('p',m.mandat?'Mandat disponible':'Mandat pas encore disponible');etat.className=m.mandat?'etat ok':'etat';
+  corps.append(el('h2',m.titre),el('p',m.date),el('p',[m.discipline,m.source].filter(Boolean).join(', ')),etat);
+  const b=el('button',suivis.has(m.id)?'Suivi ✓':'Suivre');b.setAttribute('aria-pressed',suivis.has(m.id));b.onclick=()=>basculer(m.id);
+  actions.append(b);lien(actions,'Ouvrir le mandat',m.mandat);lien(actions,'Détail',m.lien);
+  corps.append(actions);a.append(bloc,corps);return a;
+}
 function charger(){
   fetch('suivis.txt',{cache:'no-store'}).then(r=>r.ok?r.text():'').catch(()=>'').then(t=>{
     serveur=new Set(t.split(/\s+/).filter(Boolean));
