@@ -17,7 +17,6 @@ button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#122
 nav{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px}
 #vue{width:100%;background:var(--vert);border-color:var(--vert);color:#fff}
 article{display:grid;grid-template-columns:62px minmax(0,1fr);gap:14px;background:var(--carte);border-radius:16px;padding:14px;margin:12px 0}
-article.favori{outline:2px solid var(--or)}
 .jour{align-self:start;text-align:center;border-radius:12px;padding:8px 0;background:var(--teinte,#52645b);color:#fff}
 .jour b{display:block;font-size:26px;line-height:1.1}
 h2{font-size:18px;line-height:1.25;margin:0 0 4px;overflow-wrap:anywhere}
@@ -66,7 +65,7 @@ function lien(a,texte,url){if(!/^https:\/\//.test(url))return;const l=el('a',tex
 function afficher(){
   const q=document.getElementById('q').value.toLowerCase(), zone=document.getElementById('liste');
   const res=tous.filter(m=>(!dep.value||m.departement===dep.value)&&classe(m,choix)&&(m.titre+m.date+m.discipline).toLowerCase().includes(q));
-  res.sort((x,y)=>!!y.favori-!!x.favori||jour(x).tri-jour(y).tri);
+  res.sort((x,y)=>jour(x).tri-jour(y).tri);
   dessiner(res);
   zone.replaceChildren(...res.slice(0,100).map(fiche));
   if(res.length>100)zone.append(el('p',(res.length-100)+' autres concours : choisissez un département ou précisez la recherche.'));
@@ -90,7 +89,7 @@ function dessiner(res){
   res.filter(m=>m.position).forEach(m=>{const k=m.position.join();lieux.set(k,[...(lieux.get(k)||[]),m])});
   lieux.forEach(liste=>{
     const bulle=document.createElement('div');
-    liste.forEach(m=>{const p=el('p',m.date+', '+m.titre+' ');lien(p,'Mandat',m.mandat);
+    liste.forEach(m=>{const p=el('p',m.date+', '+m.titre+', '+distance(m)+' ');lien(p,'Mandat',m.mandat);
       const b=el('button',estSuivi(m)?'Suivi ✓':'Suivre');b.onclick=()=>{basculer(m);b.textContent=estSuivi(m)?'Suivi ✓':'Suivre'};
       p.append(b);bulle.append(p)});
     L.circleMarker(liste[0].position,{radius:7,color:'#14231c',weight:1,fillColor:liste.some(m=>m.mandat)?'#e0342f':'#f2c500',fillOpacity:.9}).bindPopup(bulle).addTo(points);
@@ -121,6 +120,14 @@ function grouper(liste){
     return {...g[0],source:[...new Set(g.map(m=>m.source))].join(' et '),position:(g.find(m=>m.position)||{}).position,ids:g.map(m=>m.id),discipline:[...new Set(g.map(m=>m.discipline))].filter(Boolean).join(' + '),mandats,mandat:mandats[0]?mandats[0].url:''};
   });
 }
+// Distance à vol d'oiseau depuis Vitry-sur-Seine.
+function distance(m){
+  if(!m.position)return 'Distance inconnue';
+  const rad=x=>x*Math.PI/180, [la,lo]=m.position, vla=48.7875, vlo=2.3928;
+  const a=Math.sin(rad(la-vla)/2)**2+Math.cos(rad(vla))*Math.cos(rad(la))*Math.sin(rad(lo-vlo)/2)**2;
+  const km=Math.round(12742*Math.asin(Math.sqrt(a)));
+  return km<1?'Moins de 1 km de Vitry-sur-Seine':'Environ '+km+' km de Vitry-sur-Seine';
+}
 const estSuivi=m=>m.ids.every(i=>suivis.has(i));
 const MOIS=['janv','févr','mars','avr','mai','juin','juil','août','sept','oct','nov','déc'];
 const PLEINS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
@@ -148,9 +155,8 @@ function fiche(m){
   bloc.className='jour';actions.className='actions';
   const teinte=TEINTES.find(t=>t[0].test(m.discipline||m.titre));if(teinte)bloc.style.setProperty('--teinte',teinte[1]);
   bloc.append(el('b',d.j||'?'),el('span',d.j?MOIS[d.mo]:''));
-  if(m.favori){a.className='favori';corps.append(el('p','★ Île-de-France'))}
   const etat=el('p',m.mandat?'Mandat disponible':'Mandat pas encore disponible');etat.className=m.mandat?'etat ok':'etat';
-  corps.append(el('h2',m.titre),el('p',m.date),el('p',[m.discipline,m.source].filter(Boolean).join(', ')),etat);
+  corps.append(el('h2',m.titre),el('p',m.date),el('p',distance(m)),el('p',[m.discipline,m.source].filter(Boolean).join(', ')),etat);
   const b=el('button',estSuivi(m)?'Suivi ✓':'Suivre');b.setAttribute('aria-pressed',estSuivi(m));b.onclick=()=>basculer(m);
   actions.append(b);m.mandats.forEach(x=>lien(actions,x.nom,x.url));lien(actions,'Détail',m.lien);
   corps.append(actions);a.append(bloc,corps);return a;
