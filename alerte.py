@@ -107,11 +107,38 @@ def notifier(titre, message, lien, favori=False):
         "topic": TOPIC, "priority": 4 if favori else 3, "title": titre, "message": message, "click": lien,
     }).raise_for_status()
 
+def localiser(concours):
+    """Ajoute les coordonnées de la commune (geo.api.gouv.fr), en réutilisant celles déjà trouvées."""
+    fichier, connus = Path("docs/mandats.json"), {}
+    if fichier.exists():
+        connus = {m["commune"]: m["position"]
+                  for m in json.loads(fichier.read_text(encoding="utf-8")) if m.get("position")}
+    for m in concours.values():
+        separateur = " à " if m["id"].startswith("ffta-") else " - "
+        ville = m["titre"].rsplit(separateur, 1)[-1].strip() if separateur in m["titre"] else ""
+        if not ville or not m["departement"]:
+            continue
+        cle = m["commune"] = f"{m['departement']}|{ville.upper()}"
+        if cle not in connus:
+            try:
+                r = web.get("https://geo.api.gouv.fr/communes", timeout=30, params={
+                    "nom": ville, "codeDepartement": m["departement"], "fields": "centre", "limit": 1})
+                r.raise_for_status()
+                trouve = r.json()
+                connus[cle] = trouve[0]["centre"]["coordinates"][::-1] if trouve else None
+                time.sleep(0.1)
+            except requests.RequestException as erreur:
+                print(f"Localisation impossible pour {ville} : {erreur}")
+                continue
+        if connus[cle]:
+            m["position"] = connus[cle]
+
 def main():
     concours, lues = collecter()
     if not lues:
         sys.exit("Aucune source lisible : vérifiez la connexion ou les filtres.")
     Path("docs").mkdir(exist_ok=True)
+    localiser(concours)
     Path("docs/mandats.json").write_text(json.dumps(list(concours.values()), ensure_ascii=False), encoding="utf-8")
     etat = json.loads(VUS.read_text()) if VUS.exists() else {}
     if not isinstance(etat, dict) or "envoyes" not in etat:
