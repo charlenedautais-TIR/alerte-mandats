@@ -112,7 +112,14 @@ function grouper(liste){
     const cle=[m.departement,String(periode(m.date)||m.date),nom,famille].join('|');
     groupes.set(cle,[...(groupes.get(cle)||[]),m]);
   });
-  return [...groupes.values()].map(g=>{
+  const lots=[...groupes.entries()], famille=c=>c.split('|').pop();
+  const pres=(a,b)=>a&&b&&Math.hypot(a[0]-b[0],(a[1]-b[1])*0.66)<0.03; // environ 3 km
+  const cd94=m=>m.source.startsWith('CD Val-de-Marne');
+  lots.forEach(([cle,g])=>{if(!g.every(cd94))return;
+    const autre=lots.find(([c,h])=>h.length&&!h.some(cd94)&&c.split('|').slice(0,2).join()===cle.split('|').slice(0,2).join()
+      &&famille(c)===famille(cle)&&h.some(x=>pres(x.position,(g.find(y=>y.position)||{}).position)));
+    if(autre)autre[1].push(...g.splice(0));});
+  return lots.map(l=>l[1]).filter(g=>g.length).map(g=>{
     const para=m=>/para/i.test(m.discipline);
     g.sort((x,y)=>para(x)-para(y));
     const mandats=[];
