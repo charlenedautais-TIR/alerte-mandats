@@ -67,6 +67,7 @@ function onglets(){
 }
 const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
 function lien(a,texte,url){if(!/^https:\/\//.test(url))return;const l=el('a',texte);l.href=url;l.target='_blank';a.append(l)}
+const siteClub=m=>m.site||m.club_url||m.url_club||m.site_club||'';
 function afficher(){
   const q=document.getElementById('q').value.toLowerCase(), zone=document.getElementById('liste');
   const res=tous.filter(m=>(!dep.value||region(m.departement)===dep.value)&&(!rayon.value||(km(m)!==null&&km(m)<=+rayon.value))&&classe(m,choix)&&(m.titre+m.date+m.discipline+ville(m)+lieu(m)).toLowerCase().includes(q));
@@ -105,7 +106,7 @@ function dessiner(res){
   res.filter(m=>m.position).forEach(m=>{const k=m.position.join();lieux.set(k,[...(lieux.get(k)||[]),m])});
   lieux.forEach(liste=>{
     const bulle=document.createElement('div');
-    liste.forEach(m=>{const p=el('p',ville(m)+', '+(m.discipline||'discipline non précisée')+', '+dates(m)+' ');lien(p,'Mandat',m.mandat);
+    liste.forEach(m=>{const p=el('p',ville(m)+', '+(m.discipline||'discipline non précisée')+', '+dates(m)+' ');lien(p,'Mandat',m.mandat);lien(p,' Site du club',siteClub(m));
       const b=el('button',estSuivi(m)?'Suivi ✓':'Suivre');b.onclick=()=>{basculer(m);b.textContent=estSuivi(m)?'Suivi ✓':'Suivre'};
       p.append(b);bulle.append(p)});
     L.circleMarker(liste[0].position,{radius:7,color:'#14231c',weight:1,fillColor:liste.some(m=>m.mandat)?'#e0342f':'#f2c500',fillOpacity:.9}).bindPopup(bulle).addTo(points);
@@ -200,7 +201,7 @@ function fiche(m){
     corps.append(el('h2',ville(m)),el('p',lieu(m)),el('p',m.discipline||'Discipline non précisée'),el('p',dates(m)),el('p',distance(m)));
   if(!m.mandat)corps.append(el('p','Mandat pas encore disponible'));
   const b=el('button',estSuivi(m)?'Suivi ✓':'Suivre');b.setAttribute('aria-pressed',estSuivi(m));b.onclick=()=>basculer(m);
-  actions.append(b);m.mandats.forEach(x=>lien(actions,x.nom,x.url));
+  actions.append(b);m.mandats.forEach(x=>lien(actions,x.nom,x.url));lien(actions,'Site du club',siteClub(m));
   corps.append(actions);a.append(bloc,corps);return a;
 }
 const rayon=document.getElementById('rayon');
