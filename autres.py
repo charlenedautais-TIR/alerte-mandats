@@ -98,9 +98,17 @@ def liste(soup, base):
         if not re.fullmatch(r"mandats?", a.get_text(strip=True), re.I):
             continue
         bloc = a.find_parent("tr") or a.find_parent(["li", "p"])
-        if not bloc or len(bloc.find_all("a", string=re.compile(r"^\s*mandats?\s*$", re.I))) > 1:
+        if not bloc:
             continue
-        texte = " ".join(bloc.get_text(" ", strip=True).split())
+        if len(bloc.find_all("a", string=re.compile(r"^\s*mandats?\s*$", re.I))) > 1:
+            ligne = []
+            for voisin in a.previous_siblings:
+                if voisin.name == "br" or (voisin.name == "a" and re.fullmatch(r"\s*mandats?\s*", voisin.get_text(), re.I)):
+                    break
+                ligne.append(voisin.get_text(" ", strip=True))
+            texte = " ".join(" ".join(reversed(ligne)).split())
+        else:
+            texte = " ".join(bloc.get_text(" ", strip=True).split())
         chiffres = re.findall(r"(\d\d)/(\d\d)/(20\d\d|\d\d)", texte)
         if chiffres:
             jours = " - ".join(sorted({f"{2000 + int(an) % 100}-{mo}-{j}" for j, mo, an in chiffres}))

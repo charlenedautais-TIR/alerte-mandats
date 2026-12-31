@@ -56,5 +56,44 @@
     "departement": "92",
     "format": "liste",
     "url": "https://tiralarc92.youngtech.fr/vie-sportive/"
+  },
+  {
+    "nom": "CR Grand Est",
+    "format": "liste",
+    "url": "https://tiralarc-grand-est.fr/vie-sportive/calendrier/"
+  },
+  {
+    "nom": "CR Centre-Val de Loire",
+    "format": "liste",
+    "url": "https://www.tiralarc-centrevaldeloire.fr/en-savoir-plus/calendrier-hivernal-2027-179852"
+  },
+  {
+    "nom": "CR Hauts-de-France",
+    "format": "liste",
+    "url": "https://picardiearc.sportsregions.fr/en-savoir-plus/tir-salle-19642"
+  },
+  {
+    "nom": "CR Bretagne",
+    "format": "liste",
+    "url": "https://tiralarcbretagne.fr/calendriers/"
+  },
+  {
+    "nom": "CR Pays de la Loire",
+    "format": "liste",
+    "url": "https://www.paysdelaloire-tiralarc.fr/"
+  },
+  {
+    "nom": "CR Nouvelle-Aquitaine",
+    "format": "liste",
+    "url": "https://www.crnata.fr/"
+  },
+  {
+    "nom": "CR Auvergne-Rhône-Alpes",
+    "format": "liste",
+    "url": "https://www.tirarc-auvergnerhonealpes.fr/calendrier/"
+  },
+  {
+    "nom": "CR Normandie",
+    "url": "https://tiralarc-normandie.fr/calendrier-hivernal-2027/"
   }
 ]
