@@ -202,7 +202,9 @@ function fiche(m){
   const teinte=TEINTES.find(t=>t[0].test(m.discipline||m.titre));
   if(teinte){bloc.style.setProperty('--teinte',teinte[1]);a.style.setProperty('--teinte',teinte[1])}
   bloc.append(el('b',d.j||'?'),el('span',d.j?MOIS[d.mo]:''));
-  corps.append(el('h2',ville(m)),el('p',lieu(m)),el('p',m.discipline||'Discipline non précisée'),el('p',dates(m)),el('p',distance(m)));
+  const texteSource=(m.titre+' '+m.date+' '+m.discipline+' '+(m.statut||'')).toLowerCase();
+  const mention=/annul[ée]/i.test(texteSource)?' (Annulé)':/report[ée]/i.test(texteSource)?' (Reporté)':'';
+  corps.append(el('h2',ville(m)+mention),el('p',lieu(m)),el('p',m.discipline||'Discipline non précisée'),el('p',dates(m)),el('p',distance(m)));
   if(!m.mandat)corps.append(el('p','Mandat pas encore disponible'));
   const b=el('button',estSuivi(m)?'Suivi ✓':'Suivre');b.setAttribute('aria-pressed',estSuivi(m));b.onclick=()=>basculer(m);
   actions.append(b);
