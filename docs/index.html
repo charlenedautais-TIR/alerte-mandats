@@ -144,8 +144,11 @@ function grouper(liste){
   return lots.map(l=>l[1]).filter(g=>g.length).map(g=>{
     const para=m=>/para/i.test(m.discipline);
     g.sort((x,y)=>para(x)-para(y));
+   const avecMandat=g.filter(m=>m.mandat);
+    const ffta=avecMandat.filter(m=>m.source==='FFTA'||/ffta\.fr/i.test(m.mandat));
+    const retenus=ffta.length?ffta:avecMandat;
     const mandats=[];
-    g.forEach(m=>{if(m.mandat&&!mandats.some(x=>x.url===m.mandat))mandats.push({url:m.mandat,nom:para(m)&&!para(g[0])?'Mandat para-tir':mandats.length?'Mandat ('+m.source+')':'Ouvrir le mandat'})});
+    retenus.forEach(m=>{if(!mandats.some(x=>x.url===m.mandat))mandats.push({url:m.mandat,nom:para(m)&&!para(g[0])?'Mandat para-tir':mandats.length?'Mandat ('+m.source+')':'Ouvrir le mandat'})});
     return {...g[0],source:[...new Set(g.map(m=>m.source))].join(' et '),position:(g.find(m=>m.position)||{}).position,ville:(g.find(m=>m.ville)||{}).ville,commune:(g.find(m=>m.commune)||{}).commune,ids:g.map(m=>m.id),discipline:[...new Set(g.map(m=>m.discipline))].filter(Boolean).join(' + '),mandats,mandat:mandats[0]?mandats[0].url:''};
   });
 }
