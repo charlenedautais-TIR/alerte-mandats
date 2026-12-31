@@ -31,7 +31,7 @@ a{color:var(--lien);font-weight:600}#github{display:inline-flex;align-items:cent
 <h1>Concours</h1>
 <div id="envoi" hidden><p>Choix à enregistrer : copiez la liste, puis remplacez le contenu du fichier sur GitHub.</p><button id="copier">Copier ma liste</button> <a id="github" target="_blank">Ouvrir GitHub</a></div>
 <input id="q" type="search" placeholder="Ville, discipline, date" aria-label="Rechercher">
-<select id="dep" aria-label="Département"></select>
+<select id="dep" aria-label="Région"></select>
 <nav id="onglets" aria-label="Disciplines"></nav>
 <button id="vue">Voir la carte</button>
 <div id="carte" hidden></div>
@@ -64,21 +64,21 @@ const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
 function lien(a,texte,url){if(!/^https:\/\//.test(url))return;const l=el('a',texte);l.href=url;l.target='_blank';a.append(l)}
 function afficher(){
   const q=document.getElementById('q').value.toLowerCase(), zone=document.getElementById('liste');
-  const res=tous.filter(m=>(!dep.value||m.departement===dep.value)&&classe(m,choix)&&(m.titre+m.date+m.discipline+ville(m)+lieu(m)).toLowerCase().includes(q));
+  const res=tous.filter(m=>(!dep.value||region(m.departement)===dep.value)&&classe(m,choix)&&(m.titre+m.date+m.discipline+ville(m)+lieu(m)).toLowerCase().includes(q));
   res.sort((x,y)=>jour(x).tri-jour(y).tri);
   dessiner(res);
   zone.replaceChildren(...res.slice(0,100).map(fiche));
-  if(res.length>100)zone.append(el('p',(res.length-100)+' autres concours : choisissez un département ou précisez la recherche.'));
+  if(res.length>100)zone.append(el('p',(res.length-100)+' autres concours : choisissez une région ou précisez la recherche.'));
   if(!res.length)zone.append(el('p','Aucun concours ne correspond. Changez d’onglet ou modifiez la recherche.'));
 }
 const dep=document.getElementById('dep');
 function departements(){
-  let garde=dep.value;try{garde=garde||localStorage.getItem('dep')||''}catch(e){}
-  const codes=[...new Set(tous.map(m=>m.departement).filter(Boolean))].sort();
-  dep.replaceChildren(new Option('Tous les départements',''),...codes.map(c=>new Option(c+' '+(DEPS[c]||''),c)));
-  dep.value=codes.includes(garde)?garde:'';
+  let garde=dep.value;try{garde=garde||localStorage.getItem('region')||''}catch(e){}
+  const noms=[...new Set(tous.map(m=>region(m.departement)).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'fr'));
+  dep.replaceChildren(new Option('Toutes les régions',''),...noms.map(n=>new Option(n,n)));
+  dep.value=noms.includes(garde)?garde:'';
 }
-dep.onchange=()=>{try{localStorage.setItem('dep',dep.value)}catch(e){}afficher()};
+dep.onchange=()=>{try{localStorage.setItem('region',dep.value)}catch(e){}afficher()};
 let carte=null, points=null;
 const vue=document.getElementById('vue'), zoneCarte=document.getElementById('carte');
 if(!window.L)vue.hidden=true;
