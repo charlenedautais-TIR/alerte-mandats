@@ -75,7 +75,7 @@ function afficher(){
 const dep=document.getElementById('dep');
 function departements(){
   let garde=dep.value;try{garde=garde||localStorage.getItem('region')||''}catch(e){}
-  const noms=[...new Set(tous.map(m=>region(m.departement)).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'fr'));
+  const noms=Object.keys(REGIONS).sort((x,y)=>x.localeCompare(y,'fr'));
   dep.replaceChildren(new Option('Toutes les régions',''),...noms.map(n=>new Option(n,n)));
   dep.value=noms.includes(garde)?garde:'';
 }
