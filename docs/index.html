@@ -10,19 +10,19 @@
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--fond);color:var(--texte);font:17px/1.4 -apple-system,sans-serif;padding:0 16px env(safe-area-inset-bottom)}
 h1{margin:0 -16px 14px;padding:calc(env(safe-area-inset-top) + 18px) 16px 16px;background:var(--vert);color:#fff;font-size:34px;border-bottom:6px solid var(--or)}
-input,select,button,#github{font:inherit;min-height:46px;border:1px solid var(--trait);border-radius:12px;background:var(--carte);color:var(--texte)}
+input,select,button,#github,.bouton{font:inherit;min-height:46px;border:1px solid var(--trait);border-radius:12px;background:var(--carte);color:var(--texte)}
 input,select{width:100%;padding:0 12px;margin-bottom:8px}
-button{flex:none;padding:0 16px;font-weight:600}
+button,.bouton{flex:none;padding:0 16px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#122019}
 nav{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px}
 #vue{width:100%;background:var(--vert);border-color:var(--vert);color:#fff}
-article{display:grid;grid-template-columns:62px minmax(0,1fr);gap:14px;background:var(--carte);border-radius:16px;padding:14px;margin:12px 0}
+article{display:grid;grid-template-columns:62px minmax(0,1fr);gap:14px;background:var(--carte);border:2px solid var(--teinte,var(--trait));border-radius:16px;padding:14px;margin:12px 0}
 .jour{align-self:start;text-align:center;border-radius:12px;padding:8px 0;background:var(--teinte,#52645b);color:#fff}
 .jour b{display:block;font-size:26px;line-height:1.1}
 h2{font-size:18px;line-height:1.25;margin:0 0 4px;overflow-wrap:anywhere}
 p{margin:0 0 4px;color:var(--doux);font-size:15px}
 .etat{font-weight:600}.etat.ok{color:var(--lien)}
-.actions{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:10px}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:10px}
 a{color:var(--lien);font-weight:600}#github{display:inline-flex;align-items:center;padding:0 16px}
 #envoi{background:var(--carte);border:2px solid var(--or);border-radius:16px;padding:12px;margin:12px 0}
 #carte{height:65vh;border-radius:16px;margin:12px 0}
@@ -66,8 +66,7 @@ function onglets(){
     return b}));
 }
 const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
-function lien(a,texte,url){if(!/^https:\/\//.test(url))return;const l=el('a',texte);l.href=url;l.target='_blank';a.append(l)}
-const siteClub=m=>m.site||m.club_url||m.url_club||m.site_club||'';
+function lien(a,texte,url,classeBtn=''){if(!/^https:\/\//.test(url))return;const l=el('a',texte);l.href=url;l.target='_blank';l.rel='noopener noreferrer';if(classeBtn)l.className=classeBtn;a.append(l)}
 function afficher(){
   const q=document.getElementById('q').value.toLowerCase(), zone=document.getElementById('liste');
   const res=tous.filter(m=>(!dep.value||region(m.departement)===dep.value)&&(!rayon.value||(km(m)!==null&&km(m)<=+rayon.value))&&classe(m,choix)&&(m.titre+m.date+m.discipline+ville(m)+lieu(m)).toLowerCase().includes(q));
@@ -106,7 +105,7 @@ function dessiner(res){
   res.filter(m=>m.position).forEach(m=>{const k=m.position.join();lieux.set(k,[...(lieux.get(k)||[]),m])});
   lieux.forEach(liste=>{
     const bulle=document.createElement('div');
-    liste.forEach(m=>{const p=el('p',ville(m)+', '+(m.discipline||'discipline non précisée')+', '+dates(m)+' ');lien(p,'Mandat',m.mandat);lien(p,' Site du club',siteClub(m));
+    liste.forEach(m=>{const p=el('p',ville(m)+', '+(m.discipline||'discipline non précisée')+', '+dates(m)+' ');lien(p,'Mandat',m.mandat);lien(p,' Plus d’info',m.lien);
       const b=el('button',estSuivi(m)?'Suivi ✓':'Suivre');b.onclick=()=>{basculer(m);b.textContent=estSuivi(m)?'Suivi ✓':'Suivre'};
       p.append(b);bulle.append(p)});
     L.circleMarker(liste[0].position,{radius:7,color:'#14231c',weight:1,fillColor:liste.some(m=>m.mandat)?'#e0342f':'#f2c500',fillOpacity:.9}).bindPopup(bulle).addTo(points);
@@ -196,12 +195,15 @@ const TEINTES=[[/18 ?m|salle/i,'#1565a8'],[/extérieur|\bTAE/i,'#b3261e'],[/camp
 function fiche(m){
   const a=document.createElement('article'), bloc=el('div',''), corps=el('div',''), actions=el('div',''), d=jour(m);
   bloc.className='jour';actions.className='actions';
-  const teinte=TEINTES.find(t=>t[0].test(m.discipline||m.titre));if(teinte)bloc.style.setProperty('--teinte',teinte[1]);
+  const teinte=TEINTES.find(t=>t[0].test(m.discipline||m.titre));
+  if(teinte){bloc.style.setProperty('--teinte',teinte[1]);a.style.setProperty('--teinte',teinte[1])}
   bloc.append(el('b',d.j||'?'),el('span',d.j?MOIS[d.mo]:''));
-    corps.append(el('h2',ville(m)),el('p',lieu(m)),el('p',m.discipline||'Discipline non précisée'),el('p',dates(m)),el('p',distance(m)));
+  corps.append(el('h2',ville(m)),el('p',lieu(m)),el('p',m.discipline||'Discipline non précisée'),el('p',dates(m)),el('p',distance(m)));
   if(!m.mandat)corps.append(el('p','Mandat pas encore disponible'));
   const b=el('button',estSuivi(m)?'Suivi ✓':'Suivre');b.setAttribute('aria-pressed',estSuivi(m));b.onclick=()=>basculer(m);
-  actions.append(b);m.mandats.forEach(x=>lien(actions,x.nom,x.url));lien(actions,'Site du club',siteClub(m));
+  actions.append(b);
+  m.mandats.forEach(x=>lien(actions,x.nom,x.url,'bouton'));
+  lien(actions,'Plus d’info',m.lien);
   corps.append(actions);a.append(bloc,corps);return a;
 }
 const rayon=document.getElementById('rayon');
