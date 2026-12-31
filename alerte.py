@@ -7,7 +7,7 @@ from bs4 import BeautifulSoup
 import autres
 
 URL = "https://www.ffta.fr/competitions"
-DEPTS = [d.strip().upper() for d in os.getenv("DEPARTEMENTS: "tous"]
+DEPTS = [d.strip().upper() for d in os.getenv("DEPARTEMENTS", "").split(",") if d.strip()]
 if DEPTS == ["TOUS"]:
     DEPTS = [f"{n:02}" for n in range(1, 96) if n != 20] + ["2A", "2B", "971", "972", "973", "974", "976", "988"]
 PRIORITE = [d.strip() for d in os.getenv("PRIORITE", "75,77,78,91,92,93,94,95").split(",")]
