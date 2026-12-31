@@ -26,6 +26,8 @@ p{margin:0 0 4px;color:var(--doux);font-size:15px}
 a{color:var(--lien);font-weight:600}#github{display:inline-flex;align-items:center;padding:0 16px}
 #envoi{background:var(--carte);border:2px solid var(--or);border-radius:16px;padding:12px;margin:12px 0}
 #carte{height:65vh;border-radius:16px;margin:12px 0}
+#pages{display:flex;justify-content:center;align-items:center;gap:12px;margin:16px 0}
+#pages button:disabled{opacity:.4}
 .leaflet-popup-content{max-height:220px;overflow:auto;color:#122019}.leaflet-popup-content p{color:#122019}
 </style></head><body>
 <h1>Concours</h1>
@@ -37,8 +39,10 @@ a{color:var(--lien);font-weight:600}#github{display:inline-flex;align-items:cent
 <button id="vue">Voir la carte</button>
 <div id="carte" hidden></div>
 <main id="liste"><p>Chargement…</p></main>
+<div id="pages" hidden></div>
 <script>
-let tous=[], choix='Tous';
+let tous=[], choix='Tous', page=1;
+const PAR_PAGE=20;
 try{choix=localStorage.getItem('discipline')||'Tous'}catch(e){}
 let suivis=new Set(), serveur=new Set();
 const differe=()=>suivis.size!==serveur.size||[...suivis].some(i=>!serveur.has(i));
@@ -58,7 +62,7 @@ function onglets(){
   document.getElementById('onglets').replaceChildren(...['Suivis',...ONGLETS.map(o=>o[0]),'Autres'].map(nom=>{
     const b=el('button',nom+' ('+tous.filter(m=>classe(m,nom)).length+')');
     b.setAttribute('aria-pressed',nom===choix);
-    b.onclick=()=>{choix=nom;try{localStorage.setItem('discipline',nom)}catch(e){}onglets();afficher()};
+    b.onclick=()=>{choix=nom;page=1;try{localStorage.setItem('discipline',nom)}catch(e){}onglets();afficher()};
     return b}));
 }
 const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
@@ -68,9 +72,20 @@ function afficher(){
   const res=tous.filter(m=>(!dep.value||region(m.departement)===dep.value)&&(!rayon.value||(km(m)!==null&&km(m)<=+rayon.value))&&classe(m,choix)&&(m.titre+m.date+m.discipline+ville(m)+lieu(m)).toLowerCase().includes(q));
   res.sort((x,y)=>jour(x).tri-jour(y).tri);
   dessiner(res);
-  zone.replaceChildren(...res.slice(0,100).map(fiche));
-  if(res.length>100)zone.append(el('p',(res.length-100)+' autres concours : choisissez une région ou précisez la recherche.'));
+  const total=Math.max(1,Math.ceil(res.length/PAR_PAGE));
+  if(page>total)page=total;
+  const debut=(page-1)*PAR_PAGE;
+  zone.replaceChildren(...res.slice(debut,debut+PAR_PAGE).map(fiche));
   if(!res.length)zone.append(el('p','Aucun concours ne correspond. Changez d’onglet ou modifiez la recherche.'));
+  const nav=document.getElementById('pages');
+  nav.hidden=!zoneCarte.hidden||total<=1;
+  if(!nav.hidden){
+    const prec=el('button','←');prec.disabled=page<=1;prec.setAttribute('aria-label','Page précédente');
+    prec.onclick=()=>{page--;afficher();window.scrollTo({top:0,behavior:'smooth'})};
+    const suiv=el('button','→');suiv.disabled=page>=total;suiv.setAttribute('aria-label','Page suivante');
+    suiv.onclick=()=>{page++;afficher();window.scrollTo({top:0,behavior:'smooth'})};
+    nav.replaceChildren(prec,el('span','Page '+page+' / '+total),suiv);
+  }
 }
 const dep=document.getElementById('dep');
 function departements(){
@@ -79,7 +94,7 @@ function departements(){
   dep.replaceChildren(new Option('Toutes les régions',''),...noms.map(n=>new Option(n,n)));
   dep.value=noms.includes(garde)?garde:'';
 }
-dep.onchange=()=>{try{localStorage.setItem('region',dep.value)}catch(e){}afficher()};
+dep.onchange=()=>{page=1;try{localStorage.setItem('region',dep.value)}catch(e){}afficher()};
 let carte=null, points=null;
 const vue=document.getElementById('vue'), zoneCarte=document.getElementById('carte');
 if(!window.L)vue.hidden=true;
@@ -190,7 +205,7 @@ function fiche(m){
 }
 const rayon=document.getElementById('rayon');
 try{rayon.value=localStorage.getItem('rayon')||''}catch(e){}
-rayon.onchange=()=>{try{localStorage.setItem('rayon',rayon.value)}catch(e){}afficher()};
+rayon.onchange=()=>{page=1;try{localStorage.setItem('rayon',rayon.value)}catch(e){}afficher()};
 function charger(){
   fetch('suivis.txt',{cache:'no-store'}).then(r=>r.ok?r.text():'').catch(()=>'').then(t=>{
     serveur=new Set(t.split(/\s+/).filter(Boolean));
@@ -200,7 +215,7 @@ function charger(){
   .then(d=>{tous=grouper(d);departements();onglets();afficher()})
   .catch(()=>{document.getElementById('liste').textContent='Liste indisponible. Vérifiez la connexion et que le programme a été lancé une fois.'});
 }
-document.getElementById('q').oninput=afficher;
+document.getElementById('q').oninput=()=>{page=1;afficher()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)charger()});
 charger();
 </script></body></html>
