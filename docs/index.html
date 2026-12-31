@@ -10,9 +10,9 @@
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--fond);color:var(--texte);font:17px/1.4 -apple-system,sans-serif;padding:0 16px env(safe-area-inset-bottom)}
 h1{margin:0 -16px 14px;padding:calc(env(safe-area-inset-top) + 18px) 16px 16px;background:var(--vert);color:#fff;font-size:34px;border-bottom:6px solid var(--or)}
-input,select,button,#github,.bouton{font:inherit;min-height:46px;border:1px solid var(--trait);border-radius:12px;background:var(--carte);color:var(--texte)}
+input,select,button,.bouton{font:inherit;min-height:46px;border:1px solid var(--trait);border-radius:12px;background:var(--carte);color:var(--texte)}
 input,select{width:100%;padding:0 12px;margin-bottom:8px}
-button,.bouton{flex:none;padding:0 16px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button,.bouton{flex:none;padding:0 16px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#122019}
 nav{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px}
 #vue{width:100%;background:var(--vert);border-color:var(--vert);color:#fff}
@@ -21,18 +21,28 @@ article{display:grid;grid-template-columns:62px minmax(0,1fr);gap:14px;backgroun
 .jour b{display:block;font-size:26px;line-height:1.1}
 h2{font-size:18px;line-height:1.25;margin:0 0 4px;overflow-wrap:anywhere}
 p{margin:0 0 4px;color:var(--doux);font-size:15px}
-.etat{font-weight:600}.etat.ok{color:var(--lien)}
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:10px}
 .bouton{background:var(--teinte,var(--vert));border-color:var(--teinte,var(--vert));color:#fff}
-a{color:var(--lien);font-weight:600}#github{display:inline-flex;align-items:center;padding:0 16px}
-#envoi{background:var(--carte);border:2px solid var(--or);border-radius:16px;padding:12px;margin:12px 0}
+a{color:var(--lien);font-weight:600}
+#profil-box{background:var(--carte);border:1px solid var(--trait);border-radius:16px;padding:12px;margin:0 0 12px}
+#profil-box .ligne{display:flex;gap:8px;flex-wrap:wrap}
+#profil-box input{flex:1 1 180px;margin-bottom:0}
+#profil-etat{margin:8px 0 0;font-size:14px}
 #carte{height:65vh;border-radius:16px;margin:12px 0}
 #pages{display:flex;justify-content:center;align-items:center;gap:12px;margin:16px 0}
 #pages button:disabled{opacity:.4}
 .leaflet-popup-content{max-height:220px;overflow:auto;color:#122019}.leaflet-popup-content p{color:#122019}
 </style></head><body>
 <h1>Concours</h1>
-<div id="envoi" hidden><p>Choix à enregistrer : copiez la liste, puis remplacez le contenu du fichier sur GitHub.</p><button id="copier">Copier ma liste</button> <a id="github" target="_blank">Ouvrir GitHub</a></div>
+<section id="profil-box" aria-label="Profil personnel">
+  <div class="ligne">
+    <input id="code-profil" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Mon code profil (ex. arc-7f3k9a)" aria-label="Code profil">
+    <button id="charger-profil" type="button">Charger</button>
+    <button id="creer-profil" type="button">Créer mon code</button>
+    <button id="copier-lien" type="button">Copier mon lien</button>
+  </div>
+  <p id="profil-etat">Chargement du profil…</p>
+</section>
 <input id="q" type="search" placeholder="Ville, discipline, date" aria-label="Rechercher">
 <select id="dep" aria-label="Région"></select>
 <select id="rayon" aria-label="Distance depuis Vitry-sur-Seine"><option value="">Toutes les distances</option><option value="25">À moins de 25 km de Vitry</option><option value="50">À moins de 50 km de Vitry</option><option value="100">À moins de 100 km de Vitry</option><option value="200">À moins de 200 km de Vitry</option><option value="400">À moins de 400 km de Vitry</option></select>
@@ -42,18 +52,122 @@ a{color:var(--lien);font-weight:600}#github{display:inline-flex;align-items:cent
 <main id="liste"><p>Chargement…</p></main>
 <div id="pages" hidden></div>
 <script>
+const SB_URL='https://lbhhnsjvskmcqziwhhpp.supabase.co/rest/v1/';
+const SB_ANON='sb_publishable_dvOb7SaCY7c6A627jBLSpg_JzUAXglD';
+const sbPret=()=>SB_URL.startsWith('https://')&&SB_ANON.length>20&&!SB_ANON.includes('REMPLACER');
+
 let tous=[], choix='Tous', page=1;
 const PAR_PAGE=20;
 try{choix=localStorage.getItem('discipline')||'Tous'}catch(e){}
-let suivis=new Set(), serveur=new Set();
-const differe=()=>suivis.size!==serveur.size||[...suivis].some(i=>!serveur.has(i));
-function envoi(){document.getElementById('envoi').hidden=!differe()}
-function basculer(m){const retirer=estSuivi(m);m.ids.forEach(i=>retirer?suivis.delete(i):suivis.add(i));
-  try{localStorage.setItem('suivis',JSON.stringify([...suivis]))}catch(e){}envoi();onglets();if(zoneCarte.hidden)afficher()}
-document.getElementById('copier').onclick=e=>navigator.clipboard.writeText([...suivis].join('\n')+'\n')
-  .then(()=>e.target.textContent='Liste copiée').catch(()=>e.target.textContent='Copie impossible');
-const proprio=location.hostname.split('.')[0], depot=location.pathname.split('/')[1];
-document.getElementById('github').href='https://github.com/'+proprio+'/'+depot+'/edit/main/docs/suivis.txt';
+
+const nettoyerCode=v=>(v||'').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,40);
+function lireCodeInitial(){
+  const p=new URLSearchParams(location.search).get('profil');
+  if(p&&nettoyerCode(p))return nettoyerCode(p);
+  try{return nettoyerCode(localStorage.getItem('profil_code')||'')}catch(e){return ''}
+}
+let profilCode=lireCodeInitial();
+let suivis=new Set();
+
+const cleCache=code=>'suivis_'+(code||'invite');
+function lireCache(code){try{return new Set(JSON.parse(localStorage.getItem(cleCache(code))||'[]'))}catch(e){return new Set()}}
+function sauverCache(code,set){try{localStorage.setItem(cleCache(code),JSON.stringify([...set]))}catch(e){}}
+function etatProfil(txt){document.getElementById('profil-etat').textContent=txt}
+
+function mettreUrlProfil(code){
+  const u=new URL(location.href);
+  if(code)u.searchParams.set('profil',code);else u.searchParams.delete('profil');
+  history.replaceState(null,'',u.toString());
+}
+
+async function rpc(nom,params){
+  if(!sbPret())throw new Error('Supabase non configuré');
+  const r=await fetch(SB_URL+'/rest/v1/rpc/'+nom,{
+    method:'POST',
+    headers:{'Content-Type':'application/json','apikey':SB_ANON,'Authorization':'Bearer '+SB_ANON},
+    body:JSON.stringify(params)
+  });
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const txt=await r.text();
+  return txt?JSON.parse(txt):null;
+}
+
+async function chargerProfil(code,{creer=false}={}){
+  const propre=nettoyerCode(code);
+  const input=document.getElementById('code-profil');
+  input.value=propre;
+  if(!propre){
+    profilCode='';
+    try{localStorage.removeItem('profil_code')}catch(e){}
+    mettreUrlProfil('');
+    suivis=lireCache('');
+    etatProfil('Mode local : créez un code pour synchroniser votre liste sur vos appareils.');
+    onglets();if(zoneCarte.hidden)afficher();
+    return;
+  }
+  profilCode=propre;
+  try{localStorage.setItem('profil_code',propre)}catch(e){}
+  mettreUrlProfil(propre);
+  suivis=lireCache(propre);
+  onglets();if(zoneCarte.hidden)afficher();
+
+  if(!sbPret()){etatProfil('Profil « '+propre+' » en cache local (Supabase à renseigner).');return}
+  try{
+    if(creer)await rpc('enregistrer_profil',{p_code:propre});
+    const data=await rpc('lire_profil',{p_code:propre});
+    if(data&&data.existe){
+      suivis=new Set(Array.isArray(data.ids)?data.ids:[]);
+      sauverCache(propre,suivis);
+      etatProfil('Profil « '+propre+' » synchronisé ('+suivis.size+' suivi(s)).');
+    }else if(creer){
+      await rpc('enregistrer_profil',{p_code:propre});
+      etatProfil('Nouveau profil « '+propre+' » créé.');
+    }else{
+      etatProfil('Profil « '+propre+' » introuvable sur le serveur — cliquez sur « Créer mon code » pour l’enregistrer.');
+    }
+  }catch(e){
+    etatProfil('Hors ligne : affichage du cache local pour « '+propre+' ».');
+  }
+  onglets();if(zoneCarte.hidden)afficher();
+}
+
+function genererCode(){
+  const chars='abcdefghjkmnpqrstuvwxyz23456789';
+  let s='arc-';
+  for(let i=0;i<6;i++)s+=chars[Math.floor(Math.random()*chars.length)];
+  return s;
+}
+
+document.getElementById('charger-profil').onclick=()=>chargerProfil(document.getElementById('code-profil').value);
+document.getElementById('creer-profil').onclick=()=>{
+  const saisi=nettoyerCode(document.getElementById('code-profil').value);
+  chargerProfil(saisi||genererCode(),{creer:true});
+};
+document.getElementById('copier-lien').onclick=e=>{
+  if(!profilCode){etatProfil('Choisissez ou créez un code avant de copier le lien.');return}
+  const u=new URL(location.href);u.searchParams.set('profil',profilCode);
+  navigator.clipboard.writeText(u.toString())
+    .then(()=>{const t=e.target.textContent;e.target.textContent='Lien copié';setTimeout(()=>e.target.textContent=t,1500)})
+    .catch(()=>etatProfil('Copie impossible : '+u.toString()));
+};
+
+async function basculer(m){
+  const retirer=estSuivi(m);
+  const avant=new Set(suivis);
+  m.ids.forEach(i=>retirer?suivis.delete(i):suivis.add(i));
+  sauverCache(profilCode,suivis);
+  onglets();if(zoneCarte.hidden)afficher();
+  if(!profilCode||!sbPret())return;
+  try{
+    await Promise.all(m.ids.map(id=>rpc('definir_suivi',{p_code:profilCode,p_concours_id:id,p_suivi:!retirer})));
+    etatProfil('Profil « '+profilCode+' » synchronisé ('+suivis.size+' suivi(s)).');
+  }catch(e){
+    suivis=avant;sauverCache(profilCode,suivis);
+    onglets();if(zoneCarte.hidden)afficher();
+    etatProfil('Erreur de sauvegarde sur le serveur : réessayez.');
+  }
+}
+
 const ONGLETS=[['Tous',/./],['Salle 18 m',/18 ?m|salle/i],['Extérieur',/extérieur|\bTAE/i],['Campagne',/campagne/i],['3D',/\b3d\b/i],['Nature',/nature/i],['Beursault',/beursault/i],['Loisirs et jeunes',/loisir|jeunes|poussin|débutant/i]];
 const classe=(m,nom)=>{if(nom==='Suivis')return m.ids.some(i=>suivis.has(i));
   const t=m.discipline||m.titre;
@@ -106,9 +220,14 @@ function dessiner(res){
   res.filter(m=>m.position).forEach(m=>{const k=m.position.join();lieux.set(k,[...(lieux.get(k)||[]),m])});
   lieux.forEach(liste=>{
     const bulle=document.createElement('div');
-    liste.forEach(m=>{const p=el('p',ville(m)+', '+(m.discipline||'discipline non précisée')+', '+dates(m)+' ');lien(p,'Mandat',m.mandat);lien(p,' Plus d’info',m.lien);
+    liste.forEach(m=>{
+      const texteSource=(m.titre+' '+m.date+' '+m.discipline+' '+(m.statut||'')).toLowerCase();
+      const mention=/annul[ée]/i.test(texteSource)?' (Annulé)':/report[ée]/i.test(texteSource)?' (Reporté)':'';
+      const p=el('p',ville(m)+mention+', '+(m.discipline||'discipline non précisée')+', '+dates(m)+' ');
+      lien(p,'Mandat',m.mandat);lien(p,' Plus d’info',m.lien);
       const b=el('button',estSuivi(m)?'Suivi ✓':'Suivre');b.onclick=()=>{basculer(m);b.textContent=estSuivi(m)?'Suivi ✓':'Suivre'};
-      p.append(b);bulle.append(p)});
+      p.append(b);bulle.append(p);
+    });
     L.circleMarker(liste[0].position,{radius:7,color:'#14231c',weight:1,fillColor:liste.some(m=>m.mandat)?'#e0342f':'#f2c500',fillOpacity:.9}).bindPopup(bulle).addTo(points);
   });
 }
@@ -120,7 +239,6 @@ vue.onclick=()=>{
     points=L.layerGroup().addTo(carte)}
   afficher();
 };
-// Une seule fiche par concours : tir et para-tir, quelle que soit la source.
 const cleVille=t=>sansAccent(t).replace(/\(.*?\)/g,'').replace(/\bste\b/g,'sainte').replace(/\bst\b/g,'saint').replace(/[^a-z0-9]/g,'');
 function categorie(m){
   const t=sansAccent(m.discipline||m.titre);
@@ -134,7 +252,7 @@ function grouper(liste){
     groupes.set(cle,[...(groupes.get(cle)||[]),m]);
   });
   const lots=[...groupes.entries()], famille=c=>c.split('|').pop();
-  const pres=(a,b)=>a&&b&&Math.hypot(a[0]-b[0],(a[1]-b[1])*0.66)<0.03; // environ 3 km
+  const pres=(a,b)=>a&&b&&Math.hypot(a[0]-b[0],(a[1]-b[1])*0.66)<0.03;
   const cd94=m=>m.source.startsWith('CD Val-de-Marne');
   const sansVille=m=>!m.ville&&!m.commune;
   lots.forEach(([cle,g])=>{if(!g.length||!g.every(m=>cd94(m)||sansVille(m)))return;
@@ -144,7 +262,7 @@ function grouper(liste){
   return lots.map(l=>l[1]).filter(g=>g.length).map(g=>{
     const para=m=>/para/i.test(m.discipline);
     g.sort((x,y)=>para(x)-para(y));
-   const avecMandat=g.filter(m=>m.mandat);
+    const avecMandat=g.filter(m=>m.mandat);
     const ffta=avecMandat.filter(m=>m.source==='FFTA'||/ffta\.fr/i.test(m.mandat));
     const retenus=ffta.length?ffta:avecMandat;
     const mandats=[];
@@ -152,7 +270,6 @@ function grouper(liste){
     return {...g[0],source:[...new Set(g.map(m=>m.source))].join(' et '),position:(g.find(m=>m.position)||{}).position,ville:(g.find(m=>m.ville)||{}).ville,commune:(g.find(m=>m.commune)||{}).commune,ids:g.map(m=>m.id),discipline:[...new Set(g.map(m=>m.discipline))].filter(Boolean).join(' + '),mandats,mandat:mandats[0]?mandats[0].url:''};
   });
 }
-// Distance à vol d'oiseau depuis Vitry-sur-Seine.
 function km(m){
   if(!m.position)return null;
   const rad=x=>x*Math.PI/180, [la,lo]=m.position, vla=48.7875, vlo=2.3928;
@@ -216,15 +333,11 @@ const rayon=document.getElementById('rayon');
 try{rayon.value=localStorage.getItem('rayon')||''}catch(e){}
 rayon.onchange=()=>{page=1;try{localStorage.setItem('rayon',rayon.value)}catch(e){}afficher()};
 function charger(){
-  fetch('suivis.txt',{cache:'no-store'}).then(r=>r.ok?r.text():'').catch(()=>'').then(t=>{
-    serveur=new Set(t.split(/\s+/).filter(Boolean));
-    let local=null;try{local=JSON.parse(localStorage.getItem('suivis'))}catch(e){}
-    suivis=new Set(local||serveur);envoi();
-    return fetch('mandats.json',{cache:'no-store'})}).then(r=>{if(!r.ok)throw 0;return r.json()})
-  .then(d=>{tous=grouper(d);departements();onglets();afficher()})
+  fetch('mandats.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()})
+  .then(d=>{tous=grouper(d);departements();onglets();afficher();chargerProfil(profilCode)})
   .catch(()=>{document.getElementById('liste').textContent='Liste indisponible. Vérifiez la connexion et que le programme a été lancé une fois.'});
 }
 document.getElementById('q').oninput=()=>{page=1;afficher()};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)charger()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&profilCode)chargerProfil(profilCode)});
 charger();
 </script></body></html>
