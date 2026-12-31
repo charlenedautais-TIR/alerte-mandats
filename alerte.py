@@ -1,7 +1,7 @@
 """Alerte mandats FFTA : signale les nouveaux mandats par notification (ntfy.sh)."""
 import hashlib, json, os, re, sys, time
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup
 import autres
@@ -14,8 +14,33 @@ PRIORITE = [d.strip() for d in os.getenv("PRIORITE", "75,77,78,91,92,93,94,95").
 DISCIPLINES = [d.strip().lower() for d in os.getenv("DISCIPLINES", "").split(",") if d.strip()]
 TOPIC = os.getenv("NTFY_TOPIC", "")
 VUS = Path("vus.json")
+SITES_CLUBS_FICHIER = Path("sites_clubs.json")
 web = requests.Session()
 web.headers["User-Agent"] = "AlerteMandats/1.0 (usage personnel)"
+
+def charger_sites_clubs():
+    if not SITES_CLUBS_FICHIER.exists():
+        return {}
+    try:
+        data = json.loads(SITES_CLUBS_FICHIER.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+SITES_CLUBS = charger_sites_clubs()
+
+def nettoyer_site_club(url):
+    if not url:
+        return ""
+    url = str(url).strip()
+    if url.startswith("http://"):
+        url = "https://" + url[7:]
+    if not url.startswith("https://"):
+        return ""
+    hote = urlparse(url).netloc.lower()
+    if not hote or "ffta.fr" in hote or "inscriptarc.fr" in hote:
+        return ""
+    return url
 
 def page(url, params=None):
     for essai in range(3):
@@ -51,11 +76,21 @@ def extraire(soup, base):
             titre = lien.find_parent(["h2", "h3"]) or lien
             date = titre.find_previous(string=re.compile(r"^\s*(Le|Du) \d"))
             discipline = titre.find_next(string=lambda t: t.strip() != "" and t.strip() != texte)
-            epreuve = {"id": "ffta-" + href.rstrip("/").split("/")[-1], "titre": texte, "lien": href,
-                       "date": date.strip() if date else "",
-                       "discipline": discipline.strip() if discipline else "", "mandat": ""}
+            epreuve = {
+                "id": "ffta-" + href.rstrip("/").split("/")[-1],
+                "titre": texte,
+                "lien": href,
+                "date": date.strip() if date else "",
+                "discipline": discipline.strip() if discipline else "",
+                "mandat": "",
+                "site": "",
+            }
         elif "documents_epreuves" in href and epreuve:
             epreuve["mandat"] = href
+        elif epreuve and not epreuve["site"]:
+            candidat = nettoyer_site_club(href)
+            if candidat and not candidat.lower().endswith(".pdf"):
+                epreuve["site"] = candidat
     if epreuve:
         yield epreuve
 
@@ -97,8 +132,16 @@ def collecter():
             if not DISCIPLINES or any(d in filtre for d in DISCIPLINES):
                 cle = m.get("id") or "c-" + hashlib.sha1(
                     f"{source}|{m['titre']}|{m['date']}|{m['discipline']}".encode()).hexdigest()[:10]
-                mandats.setdefault(cle, {**m, "id": cle, "source": source,
-                                               "favori": m["departement"] in PRIORITE})
+                site = nettoyer_site_club(
+                    m.get("site") or m.get("club_url") or m.get("url_club") or m.get("site_club")
+                ) or nettoyer_site_club(SITES_CLUBS.get(cle, ""))
+                mandats.setdefault(cle, {
+                    **m,
+                    "id": cle,
+                    "source": source,
+                    "favori": m["departement"] in PRIORITE,
+                    "site": site,
+                })
     return mandats, lues
 
 def notifier(titre, message, lien, favori=False):
