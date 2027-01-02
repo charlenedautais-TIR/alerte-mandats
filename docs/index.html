@@ -1,5 +1,6 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f3d2e">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Mandats">
 <link rel="apple-touch-icon" href="icone.png"><title>Concours</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -18,27 +19,36 @@ input,select{width:100%;padding:0 12px;margin-bottom:8px}
   body{padding:0 10px env(safe-area-inset-bottom)}
   h1{margin:0 -10px 10px;padding:calc(env(safe-area-inset-top) + 14px) 10px 12px;font-size:28px}
   .filtres-ligne{gap:6px;margin-bottom:6px}
-  .filtres-ligne input,.filtres-ligne select{min-height:38px;border-radius:10px;padding:0 7px;font-size:13.5px}
+  .filtres-ligne input,.filtres-ligne select{min-height:40px;border-radius:10px;padding:0 8px;font-size:16px}
 }
 button,.bouton{flex:none;padding:0 16px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#122019}
-nav{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px}
-#onglets button{min-height:36px;padding:0 11px;font-size:14px;border-radius:10px;white-space:nowrap}
+nav{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;padding:4px 0 8px}
+#onglets button{min-height:38px;padding:0 12px;font-size:14px;border-radius:10px;white-space:nowrap;scroll-snap-align:center}
 @media(max-width:520px){
   nav{gap:5px;padding:2px 0 8px}
-  #onglets button{min-height:34px;padding:0 9px;font-size:13px}
+  #onglets button{min-height:36px;padding:0 10px;font-size:13.5px}
 }
 #vue{width:100%;background:var(--vert);border-color:var(--vert);color:#fff}
 #alertes-barre{display:flex;justify-content:flex-end;margin:10px 0 4px}
 #btn-vider-alertes{min-height:38px;padding:0 12px;font-size:14px;border-color:#b3261e;color:#b3261e}
 @media(prefers-color-scheme:dark){#btn-vider-alertes{border-color:#ff8a80;color:#ff8a80}}
-article{display:grid;grid-template-columns:80px minmax(0,1fr);gap:14px;background:var(--carte);border:2px solid var(--teinte,var(--trait));border-radius:16px;padding:14px;margin:12px 0}
+article{display:grid;grid-template-columns:92px minmax(0,1fr);gap:14px;background:var(--carte);border:2px solid var(--teinte,var(--trait));border-radius:16px;padding:14px;margin:12px 0}
 .jour{align-self:start;min-width:0;text-align:center;padding:0;background:none;border:none;color:var(--texte)}
-.jour .bulle-date-bloc{background:var(--teinte,#52645b);color:#fff;border-radius:12px;padding:8px 4px}
-.jour .bulle-date-bloc b{display:block;font-size:30px;line-height:1.1;overflow-wrap:anywhere}
-.jour .bulle-date-bloc b.plage{font-size:19px;line-height:1.2;padding:2px 0;white-space:nowrap}
-.jour .bulle-date-bloc span{display:block;font-size:13px;line-height:1.2;margin-top:2px;opacity:.95}
-.jour .pastille-disc{display:inline-flex;justify-content:center;align-items:center;gap:4px;max-width:100%;margin-top:7px;padding:3px 9px;border-radius:999px;background:var(--fond);border:1.5px solid var(--teinte,#52645b);color:var(--texte);font-size:24px;line-height:1.1;flex-shrink:0}
+.jour .bulle-date-bloc{background:var(--teinte,#52645b);color:#fff;border-radius:12px;padding:8px 5px}
+.jour .bulle-date-bloc b{display:block;font-size:30px;line-height:1.05;overflow-wrap:anywhere}
+.jour .bulle-date-bloc b.plage{font-size:19px;line-height:1.2;padding:3px 0;white-space:nowrap}
+.jour .bulle-date-bloc span{display:block;font-size:13.5px;line-height:1.2;margin-top:3px;opacity:.95}
+.jour .pastille-disc{display:inline-flex;justify-content:center;align-items:center;gap:4px;max-width:100%;margin-top:7px;padding:5px 12px;border-radius:999px;background:var(--fond);border:1.5px solid var(--teinte,#52645b);color:var(--texte);font-size:24px;line-height:1.1;flex-shrink:0}
+@media(max-width:520px){
+  article{grid-template-columns:76px minmax(0,1fr);gap:10px;padding:12px;margin:10px 0;border-radius:14px}
+  .jour .bulle-date-bloc{padding:7px 4px;border-radius:11px}
+  .jour .bulle-date-bloc b{font-size:25px}
+  .jour .bulle-date-bloc b.plage{font-size:16px}
+  .jour .bulle-date-bloc span{font-size:12px}
+  .jour .pastille-disc{margin-top:6px;padding:4px 9px;font-size:20px}
+  .actions{gap:8px}
+}
 h2{font-size:18px;line-height:1.25;margin:0 0 4px;overflow-wrap:anywhere}
 p{margin:0 0 4px;color:var(--doux);font-size:15px}
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px}
@@ -61,24 +71,24 @@ a{color:var(--lien);font-weight:600}
 @media(max-width:520px){
   #profil-box{padding:6px 7px;margin-bottom:8px;border-radius:12px}
   #profil-box .ligne{gap:4px}
-  #profil-box input,#profil-box select,#profil-box button{min-height:34px;font-size:13px;border-radius:9px}
-  #profil-box input{padding:0 7px}
+  #profil-box input,#profil-box select,#profil-box button{min-height:36px;font-size:14px;border-radius:9px}
+  #profil-box input{padding:0 7px;font-size:16px}
   #profil-box select{max-width:96px;padding:0 4px}
   #profil-box button{padding:0 7px}
   #profil-box .ligne-ntfy{gap:5px}
-  #profil-box .ligne-ntfy input{flex:1 1 100%;min-height:34px;font-size:13px}
+  #profil-box .ligne-ntfy input{flex:1 1 100%;min-height:36px;font-size:16px}
   #profil-box .actions-ntfy{width:100%;gap:5px}
-  #profil-box .actions-ntfy button,#profil-box .actions-ntfy .bouton{flex:1 1 0;min-height:34px;padding:0 8px;font-size:13px}
+  #profil-box .actions-ntfy button,#profil-box .actions-ntfy .bouton{flex:1 1 0;min-height:36px;padding:0 8px;font-size:13.5px}
   #profil-box #profil-etat{font-size:12px}
   #profil-box .aide-ntfy{font-size:12px}
 }
-#carte{height:65vh;border-radius:16px;margin:12px 0}
+#carte{min-height:320px;height:68dvh;border-radius:16px;margin:12px 0}
 #pages{display:flex;justify-content:center;align-items:center;gap:12px;margin:16px 0}
 #pages button:disabled{opacity:.4}
-.leaflet-popup-content{max-height:220px;overflow:auto;color:#122019}.leaflet-popup-content p{color:#122019;display:flex;align-items:center;flex-wrap:wrap;gap:6px;line-height:1.35}
+.leaflet-popup-content{max-height:240px;overflow:auto;color:#122019}.leaflet-popup-content p{color:#122019;display:flex;align-items:center;flex-wrap:wrap;gap:6px;line-height:1.35}
 .bulle-date,.bulle-disc{flex:0 0 auto;position:relative;z-index:1;border-radius:999px;line-height:1.25;white-space:nowrap}
-.bulle-date{display:inline-flex;align-items:center;padding:2px 9px;background:var(--teinte,#0f3d2e);color:#fff;font-size:12px;font-weight:700;border:1px solid var(--teinte,#0f3d2e)}
-.bulle-disc{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;background:#fff;color:#122019;border:1.5px solid var(--teinte,#0f3d2e);font-size:14px;font-weight:600;box-shadow:0 1px 0 rgba(0,0,0,.06)}
+.bulle-date{display:inline-flex;align-items:center;padding:3px 10px;background:var(--teinte,#0f3d2e);color:#fff;font-size:13.5px;font-weight:700;border:1px solid var(--teinte,#0f3d2e)}
+.bulle-disc{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;background:#fff;color:#122019;border:1.5px solid var(--teinte,#0f3d2e);font-size:18px;font-weight:600;box-shadow:0 1px 0 rgba(0,0,0,.06)}
 .leaflet-popup-content .actions{gap:6px;margin-top:6px}
 .leaflet-popup-content button,.leaflet-popup-content .bouton{min-height:34px;padding:0 10px;font-size:14px;border-radius:10px}
 </style></head><body>
@@ -341,7 +351,11 @@ const classe=(m,nom)=>{if(nom==='Alertes')return m.ids.some(i=>suivis.has(i));
   const t=m.discipline||m.titre;
   if(nom==='Autres')return !ONGLETS.slice(1).some(o=>o[1].test(t));
   const o=ONGLETS.find(o=>o[0]===nom);return !o||o[1].test(t)};
-function onglets(){
+function centrerOngletActif(behavior='smooth'){
+  const actif=document.querySelector('#onglets button[aria-pressed="true"]');
+  if(actif)actif.scrollIntoView({inline:'center',block:'nearest',behavior});
+}
+function onglets(behavior='auto'){
   const nbAlertes=tous.filter(m=>classe(m,'Alertes')).length;
   const bAlerte=document.getElementById('btn-alertes');
   if(bAlerte){
@@ -351,7 +365,7 @@ function onglets(){
       choix=(choix==='Alertes')?'Tous':'Alertes';
       page=1;
       try{localStorage.setItem('discipline',choix)}catch(e){}
-      onglets();
+      onglets('smooth');
       afficher();
     };
   }
@@ -360,8 +374,9 @@ function onglets(){
   document.getElementById('onglets').replaceChildren(...[...ONGLETS.map(o=>o[0]),'Autres'].map(nom=>{
     const b=el('button',nom+' ('+tous.filter(m=>classe(m,nom)).length+')');
     b.setAttribute('aria-pressed',nom===choix);
-    b.onclick=()=>{choix=nom;page=1;try{localStorage.setItem('discipline',nom)}catch(e){}onglets();afficher()};
+    b.onclick=()=>{choix=nom;page=1;try{localStorage.setItem('discipline',nom)}catch(e){}onglets('smooth');afficher()};
     return b}));
+  requestAnimationFrame(()=>centrerOngletActif(behavior));
 }
 const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
 function boutonAlerte(m,onToggle){
@@ -462,6 +477,7 @@ vue.onclick=()=>{
   if(!zoneCarte.hidden&&!carte){carte=L.map('carte').setView([46.6,2.4],5);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:18}).addTo(carte);
     points=L.layerGroup().addTo(carte)}
+  if(!zoneCarte.hidden&&carte)carte.invalidateSize();
   afficher();
 };
 const cleVille=t=>sansAccent(t).replace(/\(.*?\)/g,'').replace(/\bste\b/g,'sainte').replace(/\bst\b/g,'saint').replace(/[^a-z0-9]/g,'');
