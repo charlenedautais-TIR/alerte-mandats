@@ -287,6 +287,7 @@ def executer(mandats_path: Path, dry_run: bool = False) -> int:
         nouvelle_empreinte = empreinte_concours(concours)
         abonnes = abonnes_par_concours.get(cid, [])
         mandat_url = str(concours.get("mandat") or "").strip()
+        statut_spe = detecter_statut_special(concours)
 
         for code in abonnes:
             ancien_etat = etats_par_cle.get((code, cid))
@@ -298,14 +299,15 @@ def executer(mandats_path: Path, dry_run: bool = False) -> int:
             if nouvelle_empreinte == ancien_empreinte:
                 continue
 
-            titre_notif, corps_notif = construire_message(concours, ancien_etat, nouvelle_empreinte)
-            topic = topics_par_profil.get(code) or fallback_topic
-            if topic:
-                if dry_run:
-                    print(f"[DRY-RUN] {code} -> {topic} | {titre_notif} | {concours.get('titre')}")
-                else:
-                    envoyer_ntfy(ntfy_base, topic, titre_notif, corps_notif, click_url=mandat_url)
-                notifications_envoyees += 1
+            if mandat_url or statut_spe in ("annule", "reporte"):
+                titre_notif, corps_notif = construire_message(concours, ancien_etat, nouvelle_empreinte)
+                topic = topics_par_profil.get(code) or fallback_topic
+                if topic:
+                    if dry_run:
+                        print(f"[DRY-RUN] {code} -> {topic} | {titre_notif} | {concours.get('titre')}")
+                    else:
+                        envoyer_ntfy(ntfy_base, topic, titre_notif, corps_notif, click_url=mandat_url)
+                    notifications_envoyees += 1
 
             mises_a_jour_etats.append(
                 {
@@ -314,7 +316,7 @@ def executer(mandats_path: Path, dry_run: bool = False) -> int:
                     "empreinte": nouvelle_empreinte,
                     "a_mandat": bool(mandat_url),
                     "mandat_url": mandat_url or None,
-                    "statut_detecte": detecter_statut_special(concours),
+                    "statut_detecte": statut_spe,
                     "mis_a_jour_le": maintenant,
                 }
             )
