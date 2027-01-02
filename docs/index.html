@@ -19,6 +19,9 @@ button,.bouton{flex:none;padding:0 16px;font-weight:600;text-decoration:none;dis
 button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#122019}
 nav{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px}
 #vue{width:100%;background:var(--vert);border-color:var(--vert);color:#fff}
+#alertes-barre{display:flex;justify-content:flex-end;margin:10px 0 4px}
+#btn-vider-alertes{min-height:38px;padding:0 12px;font-size:14px;border-color:#b3261e;color:#b3261e}
+@media(prefers-color-scheme:dark){#btn-vider-alertes{border-color:#ff8a80;color:#ff8a80}}
 article{display:grid;grid-template-columns:62px minmax(0,1fr);gap:14px;background:var(--carte);border:2px solid var(--teinte,var(--trait));border-radius:16px;padding:14px;margin:12px 0}
 .jour{align-self:start;text-align:center;border-radius:12px;padding:8px 0;background:var(--teinte,#52645b);color:#fff}
 .jour b{display:block;font-size:26px;line-height:1.1}
@@ -74,6 +77,9 @@ a{color:var(--lien);font-weight:600}
 </div>
 <nav id="onglets" aria-label="Disciplines"></nav>
 <button id="vue">Voir la carte</button>
+<div id="alertes-barre" hidden>
+  <button id="btn-vider-alertes" type="button">Supprimer toutes mes alertes</button>
+</div>
 <div id="carte" hidden></div>
 <main id="liste"><p>Chargement…</p></main>
 <div id="pages" hidden></div>
@@ -265,6 +271,26 @@ async function basculer(m){
   }
 }
 
+document.getElementById('btn-vider-alertes').onclick=async()=>{
+  if(!suivis.size)return;
+  if(!confirm('Supprimer toutes vos alertes ('+suivis.size+') ?'))return;
+  const avant=new Set(suivis);
+  const ids=[...avant];
+  suivis=new Set();
+  sauverCache(profilCode,suivis);
+  page=1;
+  onglets();if(zoneCarte.hidden)afficher();
+  if(!profilCode||!sbPret())return;
+  try{
+    await Promise.all(ids.map(id=>rpc('definir_suivi',{p_code:profilCode,p_concours_id:id,p_suivi:false})));
+    etatProfil('Toutes les alertes ont été supprimées pour « '+profilCode+' ».');
+  }catch(e){
+    suivis=avant;sauverCache(profilCode,suivis);
+    onglets();if(zoneCarte.hidden)afficher();
+    etatProfil('Erreur lors de la suppression sur le serveur : réessayez.');
+  }
+};
+
 const ONGLETS=[['Tous',/./],['Salle 18 m',/18 ?m|salle/i],['Extérieur',/extérieur|\bTAE/i],['Campagne',/campagne/i],['3D',/\b3d\b/i],['Nature',/nature/i],['Beursault',/beursault/i],['Loisirs et jeunes',/loisir|jeunes|poussin|débutant/i]];
 const classe=(m,nom)=>{if(nom==='Alertes')return m.ids.some(i=>suivis.has(i));
   const t=m.discipline||m.titre;
@@ -284,6 +310,8 @@ function onglets(){
       afficher();
     };
   }
+  const barreAlertes=document.getElementById('alertes-barre');
+  if(barreAlertes)barreAlertes.hidden=!(choix==='Alertes'&&suivis.size>0);
   document.getElementById('onglets').replaceChildren(...[...ONGLETS.map(o=>o[0]),'Autres'].map(nom=>{
     const b=el('button',nom+' ('+tous.filter(m=>classe(m,nom)).length+')');
     b.setAttribute('aria-pressed',nom===choix);
