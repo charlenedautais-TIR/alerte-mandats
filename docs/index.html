@@ -105,7 +105,7 @@ async function chargerProfil(code,{creer=false}={}){
     try{localStorage.removeItem('profil_code')}catch(e){}
     mettreUrlProfil('');
     suivis=lireCache('');
-    etatProfil('Mode local : créez un code pour synchroniser votre liste sur vos appareils.');
+    etatProfil('Mode local : créez un code pour synchroniser vos alertes sur vos appareils.');
     onglets();if(zoneCarte.hidden)afficher();
     return;
   }
@@ -122,7 +122,7 @@ async function chargerProfil(code,{creer=false}={}){
     if(data&&data.existe){
       suivis=new Set(Array.isArray(data.ids)?data.ids:[]);
       sauverCache(propre,suivis);
-      etatProfil('Profil « '+propre+' » synchronisé ('+suivis.size+' suivi(s)).');
+      etatProfil('Profil « '+propre+' » synchronisé ('+suivis.size+' alerte(s)).');
     }else if(creer){
       await rpc('enregistrer_profil',{p_code:propre});
       etatProfil('Nouveau profil « '+propre+' » créé.');
@@ -164,7 +164,7 @@ async function basculer(m){
   if(!profilCode||!sbPret())return;
   try{
     await Promise.all(m.ids.map(id=>rpc('definir_suivi',{p_code:profilCode,p_concours_id:id,p_suivi:!retirer})));
-    etatProfil('Profil « '+profilCode+' » synchronisé ('+suivis.size+' suivi(s)).');
+    etatProfil('Profil « '+profilCode+' » synchronisé ('+suivis.size+' alerte(s)).');
   }catch(e){
     suivis=avant;sauverCache(profilCode,suivis);
     onglets();if(zoneCarte.hidden)afficher();
@@ -173,12 +173,12 @@ async function basculer(m){
 }
 
 const ONGLETS=[['Tous',/./],['Salle 18 m',/18 ?m|salle/i],['Extérieur',/extérieur|\bTAE/i],['Campagne',/campagne/i],['3D',/\b3d\b/i],['Nature',/nature/i],['Beursault',/beursault/i],['Loisirs et jeunes',/loisir|jeunes|poussin|débutant/i]];
-const classe=(m,nom)=>{if(nom==='Suivis')return m.ids.some(i=>suivis.has(i));
+const classe=(m,nom)=>{if(nom==='Alertes')return m.ids.some(i=>suivis.has(i));
   const t=m.discipline||m.titre;
   if(nom==='Autres')return !ONGLETS.slice(1).some(o=>o[1].test(t));
   const o=ONGLETS.find(o=>o[0]===nom);return !o||o[1].test(t)};
 function onglets(){
-  document.getElementById('onglets').replaceChildren(...['Suivis',...ONGLETS.map(o=>o[0]),'Autres'].map(nom=>{
+  document.getElementById('onglets').replaceChildren(...['Alertes',...ONGLETS.map(o=>o[0]),'Autres'].map(nom=>{
     const b=el('button',nom+' ('+tous.filter(m=>classe(m,nom)).length+')');
     b.setAttribute('aria-pressed',nom===choix);
     b.onclick=()=>{choix=nom;page=1;try{localStorage.setItem('discipline',nom)}catch(e){}onglets();afficher()};
@@ -229,7 +229,7 @@ function dessiner(res){
       const mention=/annul[ée]/i.test(texteSource)?' (Annulé)':/report[ée]/i.test(texteSource)?' (Reporté)':'';
       const p=el('p',ville(m)+mention+', '+(m.discipline||'discipline non précisée')+', '+dates(m)+' ');
       lien(p,'Mandat',m.mandat);lien(p,' Plus d’info',m.lien);
-      const b=el('button',estSuivi(m)?'Suivi ✓':'Suivre');b.onclick=()=>{basculer(m);b.textContent=estSuivi(m)?'Suivi ✓':'Suivre'};
+      const b=el('button',estSuivi(m)?'Alerte ✓':'Alerte');b.onclick=()=>{basculer(m);b.textContent=estSuivi(m)?'Alerte ✓':'Alerte'};
       p.append(b);bulle.append(p);
     });
     L.circleMarker(liste[0].position,{radius:7,color:'#14231c',weight:1,fillColor:liste.some(m=>m.mandat)?'#e0342f':'#f2c500',fillOpacity:.9}).bindPopup(bulle).addTo(points);
@@ -327,7 +327,7 @@ function fiche(m){
   const mention=/annul[ée]/i.test(texteSource)?' (Annulé)':/report[ée]/i.test(texteSource)?' (Reporté)':'';
   corps.append(el('h2',ville(m)+mention),el('p',lieu(m)),el('p',m.discipline||'Discipline non précisée'),el('p',dates(m)),el('p',distance(m)));
   if(!m.mandat)corps.append(el('p','Mandat pas encore disponible'));
-  const b=el('button',estSuivi(m)?'Suivi ✓':'Suivre');b.setAttribute('aria-pressed',estSuivi(m));b.onclick=()=>basculer(m);
+  const b=el('button',estSuivi(m)?'Alerte ✓':'Alerte');b.setAttribute('aria-pressed',estSuivi(m));b.onclick=()=>basculer(m);
   actions.append(b);
   m.mandats.forEach(x=>lien(actions,x.nom,x.url,'bouton'));
   lien(actions,'Plus d’info',m.lien);
