@@ -24,8 +24,9 @@ article{display:grid;grid-template-columns:62px minmax(0,1fr);gap:14px;backgroun
 .jour b{display:block;font-size:26px;line-height:1.1}
 h2{font-size:18px;line-height:1.25;margin:0 0 4px;overflow-wrap:anywhere}
 p{margin:0 0 4px;color:var(--doux);font-size:15px}
-.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:10px}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px}
 .bouton{background:var(--teinte,var(--vert));border-color:var(--teinte,var(--vert));color:#fff}
+.bouton-info{background:var(--carte);border-color:var(--trait);color:var(--texte)}
 a{color:var(--lien);font-weight:600}
 #profil-box{background:var(--carte);border:1px solid var(--trait);border-radius:16px;padding:12px;margin:0 0 12px}
 #profil-box .ligne{display:flex;gap:8px;flex-wrap:wrap}
@@ -37,6 +38,8 @@ a{color:var(--lien);font-weight:600}
 #pages{display:flex;justify-content:center;align-items:center;gap:12px;margin:16px 0}
 #pages button:disabled{opacity:.4}
 .leaflet-popup-content{max-height:220px;overflow:auto;color:#122019}.leaflet-popup-content p{color:#122019}
+.leaflet-popup-content .actions{gap:6px;margin-top:6px}
+.leaflet-popup-content button,.leaflet-popup-content .bouton{min-height:34px;padding:0 10px;font-size:14px;border-radius:10px}
 </style></head><body>
 <h1>Concours</h1>
 <section id="profil-box" aria-label="Profil personnel">
@@ -338,15 +341,18 @@ function dessiner(res){
     liste.forEach(m=>{
       const texteSource=(m.titre+' '+m.date+' '+m.discipline+' '+(m.statut||'')).toLowerCase();
       const mention=/annul[ée]/i.test(texteSource)?' (Annulé)':/report[ée]/i.test(texteSource)?' (Reporté)':'';
-      const p=el('p',ville(m)+mention+', '+(m.discipline||'discipline non précisée')+', '+dates(m)+' ');
-      lien(p,'Mandat',m.mandat,'','📄');lien(p,' Plus d’info',m.lien,'','ℹ️');
+      const p=el('p',ville(m)+mention+', '+(m.discipline||'discipline non précisée')+', '+dates(m));
+      const acts=document.createElement('div');acts.className='actions';
       const b=boutonAlerte(m,()=>{
         basculer(m);
         const actif=estSuivi(m);
         b.textContent=actif?'🔔 ✓':'🔔';
         b.setAttribute('aria-pressed',actif);
       });
-      p.append(b);bulle.append(p);
+      acts.append(b);
+      m.mandats.forEach(x=>lien(acts,x.nom,x.url,'bouton','📄'));
+      lien(acts,'Plus d’info',m.lien,'bouton bouton-info','ℹ️');
+      bulle.append(p,acts);
     });
     L.circleMarker(liste[0].position,{radius:7,color:'#14231c',weight:1,fillColor:liste.some(m=>m.mandat)?'#198754':'#e0342f',fillOpacity:.9}).bindPopup(bulle).addTo(points);
   });
@@ -446,7 +452,7 @@ function fiche(m){
   const b=boutonAlerte(m,()=>basculer(m));
   actions.append(b);
   m.mandats.forEach(x=>lien(actions,x.nom,x.url,'bouton','📄'));
-  lien(actions,'Plus d’info',m.lien,'','ℹ️');
+  lien(actions,'Plus d’info',m.lien,'bouton bouton-info','ℹ️');
   corps.append(actions);a.append(bloc,corps);return a;
 }
 const rayon=document.getElementById('rayon');
