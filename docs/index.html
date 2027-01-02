@@ -31,9 +31,7 @@ a{color:var(--lien);font-weight:600}
 #profil-box .ligne{display:flex;gap:8px;flex-wrap:wrap}
 #profil-box input{flex:1 1 180px;margin-bottom:0}
 #profil-box .ligne-ntfy{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-#profil-box .ligne-alerte{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap}
-#profil-box #profil-etat{margin:0;flex:1 1 200px;font-size:14px}
-#btn-alertes{min-height:38px;padding:0 12px;font-size:15px}
+#profil-box #profil-etat{margin:8px 0 0;font-size:14px}
 #carte{height:65vh;border-radius:16px;margin:12px 0}
 #pages{display:flex;justify-content:center;align-items:center;gap:12px;margin:16px 0}
 #pages button:disabled{opacity:.4}
@@ -45,17 +43,14 @@ a{color:var(--lien);font-weight:600}
     <input id="code-profil" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Mon pseudo" aria-label="Code profil">
     <button id="charger-profil" type="button">Charger</button>
     <button id="creer-profil" type="button">Créer mon compte</button>
-    <button id="copier-lien" type="button">Copier mon lien</button>
+    <button id="btn-alertes" type="button" aria-pressed="false">Mes alertes (0)</button>
     <button id="toggle-ntfy" type="button" aria-expanded="false">Topic ntfy</button>
   </div>
   <div class="ligne-ntfy" hidden>
     <input id="ntfy-topic" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Topic ntfy (généré auto à la création)" aria-label="Topic ntfy">
     <button id="enregistrer-ntfy" type="button">Enregistrer topic</button>
   </div>
-  <div class="ligne-alerte">
-    <p id="profil-etat">Chargement du profil…</p>
-    <button id="btn-alertes" type="button" aria-pressed="false">Alertes (0)</button>
-  </div>
+  <p id="profil-etat">Chargement du profil…</p>
 </section>
 <input id="q" type="search" placeholder="Ville, discipline, date" aria-label="Rechercher">
 <div class="filtres-ligne">
@@ -233,13 +228,6 @@ document.getElementById('enregistrer-ntfy').onclick=async e=>{
     etatProfil('Erreur lors de l’enregistrement du topic ntfy : réessayez.');
   }
 };
-document.getElementById('copier-lien').onclick=e=>{
-  if(!profilCode){etatProfil('Choisissez ou créez un compte avant de copier le lien.');return}
-  const u=new URL(location.href);u.searchParams.set('profil',profilCode);
-  navigator.clipboard.writeText(u.toString())
-    .then(()=>{const t=e.target.textContent;e.target.textContent='Lien copié';setTimeout(()=>e.target.textContent=t,1500)})
-    .catch(()=>etatProfil('Copie impossible : '+u.toString()));
-};
 
 async function basculer(m){
   const retirer=estSuivi(m);
@@ -267,7 +255,7 @@ function onglets(){
   const nbAlertes=tous.filter(m=>classe(m,'Alertes')).length;
   const bAlerte=document.getElementById('btn-alertes');
   if(bAlerte){
-    bAlerte.textContent='Alertes ('+nbAlertes+')';
+    bAlerte.textContent='Mes alertes ('+nbAlertes+')';
     bAlerte.setAttribute('aria-pressed',choix==='Alertes');
     bAlerte.onclick=()=>{
       choix=(choix==='Alertes')?'Tous':'Alertes';
