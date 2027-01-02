@@ -12,9 +12,12 @@ body{margin:0;background:var(--fond);color:var(--texte);font:17px/1.4 -apple-sys
 h1{margin:0 -16px 14px;padding:calc(env(safe-area-inset-top) + 18px) 16px 16px;background:var(--vert);color:#fff;font-size:34px;border-bottom:6px solid var(--or)}
 input,select,button,.bouton{font:inherit;min-height:46px;border:1px solid var(--trait);border-radius:12px;background:var(--carte);color:var(--texte)}
 input,select{width:100%;padding:0 12px;margin-bottom:8px}
-.filtres-ligne{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
-.filtres-ligne select{margin-bottom:0}
-@media(max-width:520px){.filtres-ligne{grid-template-columns:1fr}}
+.filtres-ligne{display:grid;grid-template-columns:minmax(0,1.35fr) repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.filtres-ligne input,.filtres-ligne select{margin-bottom:0;min-width:0}
+@media(max-width:520px){
+  .filtres-ligne{gap:6px;margin-bottom:6px}
+  .filtres-ligne input,.filtres-ligne select{min-height:38px;border-radius:10px;padding:0 7px;font-size:13.5px}
+}
 button,.bouton{flex:none;padding:0 16px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#122019}
 nav{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px}
@@ -70,8 +73,8 @@ a{color:var(--lien);font-weight:600}
   </div>
   <p id="profil-etat">Chargement du profil…</p>
 </section>
-<input id="q" type="search" placeholder="Ville, discipline, date" aria-label="Rechercher">
 <div class="filtres-ligne">
+  <input id="q" type="search" placeholder="Ville, discipline, date" aria-label="Rechercher">
   <select id="dep" aria-label="Région"></select>
   <select id="rayon" aria-label="Distance depuis Vitry-sur-Seine"><option value="">Toutes les distances</option><option value="25">À moins de 25 km de Vitry</option><option value="50">À moins de 50 km de Vitry</option><option value="100">À moins de 100 km de Vitry</option><option value="200">À moins de 200 km de Vitry</option><option value="400">À moins de 400 km de Vitry</option></select>
 </div>
