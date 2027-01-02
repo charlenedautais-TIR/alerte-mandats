@@ -1,136 +1,325 @@
+#!/usr/bin/env python3
+"""Surveille les mandats de concours et envoie des alertes ntfy par profil via Supabase."""
+
+from __future__ import annotations
+
+import argparse
 import hashlib
 import json
 import os
-import urllib.parse
-import urllib.request
+import re
+import sys
+from collections import defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
+from urllib.parse import quote
 
-SUPABASE_URL = os.environ["SUPABASE_URL"].rstrip("/")
-SUPABASE_SERVICE_KEY = os.environ["SUPABASE_SERVICE_KEY"]
-MANDATS_PATH = Path(os.environ.get("MANDATS_PATH", "docs/mandats.json"))
+import requests
+
+CODES_DOM_TOM = {
+    "971", "972", "973", "974", "975", "976", "977", "978",
+    "986", "987", "988",
+}
+
+DEFAULT_MANDATS_PATH = Path("docs/mandats.json")
+DEFAULT_NTFY_BASE_URL = "https://ntfy.sh"
 
 
-def sb_request(method: str, path: str, payload=None):
-    url = f"{SUPABASE_URL}/rest/v1/{path.lstrip('/')}"
-    headers = {
-        "apikey": SUPABASE_SERVICE_KEY,
-        "Authorization": f"Bearer {SUPABASE_SERVICE_KEY}",
-        "Content-Type": "application/json",
+def normaliser_dept(valeur: Any) -> str:
+    return str(valeur or "").strip().upper()
+
+
+def extraire_dept(concours: dict[str, Any]) -> str:
+    for champ in ("departement", "dept"):
+        if concours.get(champ):
+            return normaliser_dept(concours[champ])
+    cp = str(concours.get("cp") or concours.get("code_postal") or "").strip()
+    if re.match(r"^(97|98)\d{3}", cp):
+        return cp[:3]
+    if re.match(r"^\d{5}", cp):
+        return cp[:2]
+    return ""
+
+
+def est_metropole(concours: dict[str, Any]) -> bool:
+    dept = extraire_dept(concours)
+    return bool(dept) and dept not in CODES_DOM_TOM
+
+
+def charger_mandats(chemin: Path) -> dict[str, dict[str, Any]]:
+    bruts = json.loads(chemin.read_text(encoding="utf-8"))
+    if not isinstance(bruts, list):
+        raise ValueError(f"{chemin} doit contenir une liste JSON.")
+    concours_par_id: dict[str, dict[str, Any]] = {}
+    for item in bruts:
+        if not isinstance(item, dict):
+            continue
+        cid = str(item.get("id") or "").strip()
+        if not cid or not est_metropole(item):
+            continue
+        concours_par_id[cid] = item
+    return concours_par_id
+
+
+def detecter_statut_special(concours: dict[str, Any]) -> str:
+    texte = " ".join(
+        str(concours.get(k) or "")
+        for k in ("titre", "date", "discipline", "statut")
+    ).lower()
+    if re.search(r"annul[ée]", texte):
+        return "annule"
+    if re.search(r"report[ée]", texte):
+        return "reporte"
+    return "normal"
+
+
+def empreinte_concours(concours: dict[str, Any]) -> str:
+    mandat = str(concours.get("mandat") or "").strip()
+    payload = {
+        "a_mandat": bool(mandat),
+        "mandat": mandat,
+        "date": str(concours.get("date") or "").strip(),
+        "statut": str(concours.get("statut") or "").strip(),
+        "alerte_statut": detecter_statut_special(concours),
     }
-    if method in ("POST", "PATCH"):
-        headers["Prefer"] = "resolution=merge-duplicates,return=minimal"
-    data = json.dumps(payload).encode("utf-8") if payload is not None else None
-    req = urllib.request.Request(url, data=data, headers=headers, method=method)
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        body = resp.read().decode("utf-8")
-        return json.loads(body) if body else None
+    raw = json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
 
 
-def charger_mandats() -> dict[str, dict]:
-    items = json.loads(MANDATS_PATH.read_text(encoding="utf-8"))
-    par_id = {}
-    for m in items:
-        cid = str(m.get("id") or "")
-        if cid:
-            par_id[cid] = m
-    return par_id
+class SupabaseClient:
+    def __init__(self, url: str, service_key: str, timeout: int = 20) -> None:
+        self.base_url = url.rstrip("/") + "/rest/v1"
+        self.timeout = timeout
+        self.headers = {
+            "apikey": service_key,
+            "Authorization": f"Bearer {service_key}",
+            "Content-Type": "application/json",
+        }
+
+    def get_rows(self, table: str, params: dict[str, str] | None = None) -> list[dict[str, Any]]:
+        resp = requests.get(
+            f"{self.base_url}/{table}",
+            headers=self.headers,
+            params=params or {"select": "*"},
+            timeout=self.timeout,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        return data if isinstance(data, list) else []
+
+    def upsert_rows(
+        self,
+        table: str,
+        rows: list[dict[str, Any]],
+        on_conflict: str,
+    ) -> None:
+        if not rows:
+            return
+        headers = {
+            **self.headers,
+            "Prefer": "resolution=merge-duplicates,return=minimal",
+        }
+        resp = requests.post(
+            f"{self.base_url}/{table}",
+            headers=headers,
+            params={"on_conflict": on_conflict},
+            json=rows,
+            timeout=self.timeout,
+        )
+        resp.raise_for_status()
 
 
-def empreinte_concours(m: dict) -> str:
-    socle = json.dumps(
-        {
-            "date": m.get("date", ""),
-            "mandat": m.get("mandat", ""),
-            "statut": m.get("statut", ""),
-            "titre": m.get("titre", ""),
-        },
-        sort_keys=True,
-        ensure_ascii=False,
-    )
-    return hashlib.sha256(socle.encode("utf-8")).hexdigest()
+def extraire_code_profil(row: dict[str, Any]) -> str:
+    for champ in ("code_profil", "profil_code", "code", "profil", "id"):
+        val = str(row.get(champ) or "").strip()
+        if val:
+            return val
+    return ""
 
 
-def envoyer_ntfy(topic: str, titre: str, message: str, lien: str = ""):
-    if not topic:
+def extraire_concours_id(row: dict[str, Any]) -> str:
+    for champ in ("concours_id", "mandat_id", "id_concours"):
+        val = str(row.get(champ) or "").strip()
+        if val:
+            return val
+    return ""
+
+
+def extraire_topic(row: dict[str, Any]) -> str:
+    for champ in ("ntfy_topic", "topic_ntfy", "topic"):
+        val = str(row.get(champ) or "").strip()
+        if val:
+            return val
+    return ""
+
+
+def construire_message(
+    concours: dict[str, Any],
+    ancien_etat: dict[str, Any] | None,
+    nouvelle_empreinte: str,
+) -> tuple[str, str]:
+    titre_concours = str(concours.get("titre") or concours.get("ville") or concours.get("id")).strip()
+    dept = extraire_dept(concours)
+    date_txt = str(concours.get("date") or "").strip()
+    mandat = str(concours.get("mandat") or "").strip()
+    statut_spe = detecter_statut_special(concours)
+
+    ancien_hash = str((ancien_etat or {}).get("empreinte") or (ancien_etat or {}).get("hash") or "")
+    ancien_mandat = bool((ancien_etat or {}).get("a_mandat") or (ancien_etat or {}).get("has_mandat"))
+
+    if not ancien_hash:
+        entete = "Mandat disponible" if mandat else "Concours suivi"
+    elif statut_spe == "annule":
+        entete = "Concours annulé"
+    elif statut_spe == "reporte":
+        entete = "Concours reporté"
+    elif mandat and not ancien_mandat:
+        entete = "Nouveau mandat disponible"
+    else:
+        entete = "Mise à jour concours"
+
+    prefix = f"[{dept}] " if dept else ""
+    titre_notif = f"{prefix}{entete}"
+    lignes = [titre_concours]
+    if date_txt:
+        lignes.append(f"Date : {date_txt}")
+    if mandat:
+        lignes.append(f"Mandat : {mandat}")
+    elif nouvelle_empreinte:
+        lignes.append("Mandat non encore publié")
+    return titre_notif, "\n".join(lignes)
+
+
+def envoyer_ntfy(
+    base_url: str,
+    topic: str,
+    titre: str,
+    message: str,
+    click_url: str = "",
+    timeout: int = 15,
+) -> None:
+    topic_propre = re.sub(r"[^a-zA-Z0-9_-]", "", topic.strip())
+    if not topic_propre:
         return
     headers = {
-        "Title": titre[:120],
-        "Tags": "bow_and_arrow",
+        "Title": quote(titre, safe=""),
+        "Priority": "default",
     }
-    if lien.startswith("https://"):
-        headers["Click"] = lien
-    req = urllib.request.Request(
-        f"https://ntfy.sh/{urllib.parse.quote(topic.strip())}",
+    if click_url.startswith("https://"):
+        headers["Click"] = click_url
+    resp = requests.post(
+        f"{base_url.rstrip('/')}/{topic_propre}",
         data=message.encode("utf-8"),
         headers=headers,
-        method="POST",
+        timeout=timeout,
     )
-    with urllib.request.urlopen(req, timeout=15):
-        pass
+    resp.raise_for_status()
 
 
-def envoyer_whatsapp_callmebot(phone: str, apikey: str, message: str):
-    if not phone or not apikey:
-        return
-    query = urllib.parse.urlencode({
-        "phone": phone.strip(),
-        "apikey": apikey.strip(),
-        "text": message[:1000],
-    })
-    url = f"https://api.callmebot.com/whatsapp.php?{query}"
-    with urllib.request.urlopen(url, timeout=20):
-        pass
+def executer(mandats_path: Path, dry_run: bool = False) -> int:
+    sb_url = os.environ.get("SUPABASE_URL", "").strip()
+    service_key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    fallback_topic = os.environ.get("NTFY_TOPIC", "").strip()
+    ntfy_base = os.environ.get("NTFY_BASE_URL", DEFAULT_NTFY_BASE_URL).strip()
 
+    if not sb_url or not service_key:
+        print("Erreur : SUPABASE_URL et SUPABASE_SERVICE_KEY sont requis.", file=sys.stderr)
+        return 1
 
-def main():
-    mandats = charger_mandats()
-    profils = sb_request("GET", "profils?select=code,ntfy_topic,whatsapp_phone,whatsapp_apikey") or []
-    suivis = sb_request("GET", "suivis?select=profil_code,concours_id") or []
-    etats = sb_request("GET", "alerte_etats?select=profil_code,concours_id,empreinte") or []
+    concours_par_id = charger_mandats(mandats_path)
+    sb = SupabaseClient(sb_url, service_key)
 
-    suivis_par_profil: dict[str, list[str]] = {}
-    for s in suivis:
-        suivis_par_profil.setdefault(s["profil_code"], []).append(s["concours_id"])
+    profils_rows = sb.get_rows("profils", {"select": "*"})
+    suivis_rows = sb.get_rows("suivis", {"select": "*"})
+    etats_rows = sb.get_rows("alerte_etats", {"select": "*"})
 
-    etats_map = {(e["profil_code"], e["concours_id"]): e["empreinte"] for e in etats}
+    topics_par_profil: dict[str, str] = {}
+    for row in profils_rows:
+        code = extraire_code_profil(row)
+        if code:
+            topic = extraire_topic(row)
+            if topic:
+                topics_par_profil[code] = topic
 
-    for p in profils:
-        code = p["code"]
-        ids = suivis_par_profil.get(code, [])
-        if not ids:
+    abonnes_par_concours: dict[str, list[str]] = defaultdict(list)
+    for row in suivis_rows:
+        if row.get("actif") is False or row.get("suivi") is False:
+            continue
+        code = extraire_code_profil(row)
+        cid = extraire_concours_id(row)
+        if code and cid and cid in concours_par_id:
+            if code not in abonnes_par_concours[cid]:
+                abonnes_par_concours[cid].append(code)
+
+    etats_par_concours: dict[str, dict[str, Any]] = {}
+    for row in etats_rows:
+        cid = extraire_concours_id(row)
+        if cid:
+            etats_par_concours[cid] = row
+
+    maintenant = datetime.now(timezone.utc).isoformat()
+    mises_a_jour_etats: list[dict[str, Any]] = []
+    notifications_envoyees = 0
+
+    for cid, concours in concours_par_id.items():
+        nouvelle_empreinte = empreinte_concours(concours)
+        ancien_etat = etats_par_concours.get(cid)
+        ancien_empreinte = str(
+            (ancien_etat or {}).get("empreinte")
+            or (ancien_etat or {}).get("hash")
+            or ""
+        )
+
+        if nouvelle_empreinte == ancien_empreinte:
             continue
 
-        alertes = []
-        nouveaux_etats = []
-        for cid in ids:
-            m = mandats.get(cid)
-            if not m:
-                continue
-            fp = empreinte_concours(m)
-            ancien = etats_map.get((code, cid))
-            if ancien != fp:
-                raison = "Nouveau mandat" if m.get("mandat") else "Mise à jour"
-                alertes.append(f"- {m.get('titre', cid)} ({m.get('date', '')}) : {raison}")
-                nouveaux_etats.append({
-                    "profil_code": code,
-                    "concours_id": cid,
-                    "empreinte": fp,
-                })
+        abonnes = abonnes_par_concours.get(cid, [])
+        titre_notif, corps_notif = construire_message(concours, ancien_etat, nouvelle_empreinte)
+        mandat_url = str(concours.get("mandat") or "").strip()
 
-        if not alertes:
-            continue
+        topics_cibles: list[tuple[str, str]] = []
+        for code in abonnes:
+            topic = topics_par_profil.get(code) or fallback_topic
+            if topic:
+                topics_cibles.append((code, topic))
 
-        premier = mandats.get(nouveaux_etats[0]["concours_id"], {})
-        lien = premier.get("mandat") or premier.get("lien") or ""
-        texte = f"Concours suivis ({code}) :\n" + "\n".join(alertes)
+        for code, topic in topics_cibles:
+            if dry_run:
+                print(f"[DRY-RUN] {code} -> {topic} | {titre_notif} | {concours.get('titre')}")
+            else:
+                envoyer_ntfy(ntfy_base, topic, titre_notif, corps_notif, click_url=mandat_url)
+            notifications_envoyees += 1
 
-        if p.get("ntfy_topic"):
-            envoyer_ntfy(p["ntfy_topic"], "Alerte concours tir à l'arc", texte, lien)
-        if p.get("whatsapp_phone") and p.get("whatsapp_apikey"):
-            envoyer_whatsapp_callmebot(p["whatsapp_phone"], p["whatsapp_apikey"], texte)
+        mises_a_jour_etats.append(
+            {
+                "concours_id": cid,
+                "empreinte": nouvelle_empreinte,
+                "a_mandat": bool(mandat_url),
+                "mandat_url": mandat_url or None,
+                "statut_detecte": detecter_statut_special(concours),
+                "mis_a_jour_le": maintenant,
+            }
+        )
 
-        sb_request("POST", "alerte_etats", nouveaux_etats)
+    if not dry_run and mises_a_jour_etats:
+        sb.upsert_rows("alerte_etats", mises_a_jour_etats, on_conflict="concours_id")
+
+    print(
+        f"Terminé : {len(concours_par_id)} concours métropole, "
+        f"{len(mises_a_jour_etats)} état(s) mis à jour, "
+        f"{notifications_envoyees} notification(s) envoyée(s)."
+    )
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Envoi des alertes ntfy par profil.")
+    parser.add_argument("--mandats", type=Path, default=DEFAULT_MANDATS_PATH)
+    parser.add_argument("--dry-run", action="store_true", help="Simule sans envoyer ni écrire en base.")
+    args = parser.parse_args()
+    return executer(args.mandats, dry_run=args.dry_run)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
