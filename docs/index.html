@@ -122,7 +122,7 @@ a{color:var(--lien);font-weight:600}
   <select id="rayon" aria-label="Distance depuis Vitry-sur-Seine"><option value="">Distances (toutes)</option><option value="25">&lt; 25 km</option><option value="50">&lt; 50 km</option><option value="100">&lt; 100 km</option><option value="200">&lt; 200 km</option><option value="400">&lt; 400 km</option></select>
 </div>
 <nav id="onglets" aria-label="Disciplines"></nav>
-<button id="vue">Voir la carte</button>
+<button id="vue" type="button">Voir la carte</button>
 <div id="alertes-barre" hidden>
   <button id="btn-vider-alertes" type="button">Supprimer toutes mes alertes</button>
 </div>
@@ -325,19 +325,58 @@ document.getElementById('valider-profil').onclick=()=>{
   }
 };
 
+function majCompteursAlertes(){
+  const nbAlertes=tous.filter(x=>classe(x,'Alertes')).length;
+  const bAlerte=document.getElementById('btn-alertes');
+  if(bAlerte){
+    bAlerte.textContent='🔔 ('+nbAlertes+')';
+    bAlerte.setAttribute('aria-pressed',choix==='Alertes');
+  }
+  const barreAlertes=document.getElementById('alertes-barre');
+  if(barreAlertes)barreAlertes.hidden=!(choix==='Alertes'&&suivis.size>0);
+}
+
+function restaurerScroll(y){
+  requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:y,behavior:'instant'})));
+}
+
 async function basculer(m){
   const retirer=estSuivi(m);
   const avant=new Set(suivis);
+  const scrollAvant=window.scrollY;
   m.ids.forEach(i=>retirer?suivis.delete(i):suivis.add(i));
   sauverCache(profilCode,suivis);
-  onglets();if(zoneCarte.hidden)afficher();
+
+  if(choix==='Alertes'){
+    onglets('auto');
+    if(zoneCarte.hidden){
+      afficher();
+      restaurerScroll(scrollAvant);
+    }
+  }else{
+    majCompteursAlertes();
+    if(zoneCarte.hidden){
+      const q=document.getElementById('q').value.toLowerCase(), zone=document.getElementById('liste');
+      const res=tous.filter(x=>estMetropole(x.departement)&&(!dep.value||region(x.departement)===dep.value)&&(!rayon.value||(km(x)!==null&&km(x)<=+rayon.value))&&classe(x,choix)&&(x.titre+x.date+x.discipline+ville(x)+lieu(x)).toLowerCase().includes(q));
+      res.sort((x,y)=>jour(x).tri-jour(y).tri);
+      dessiner(res);
+      const total=Math.max(1,Math.ceil(res.length/PAR_PAGE));
+      if(page>total)page=total;
+      const debut=(page-1)*PAR_PAGE;
+      zone.replaceChildren(...res.slice(debut,debut+PAR_PAGE).map(fiche));
+      const nav=document.getElementById('pages');
+      nav.hidden=!zoneCarte.hidden||total<=1;
+      restaurerScroll(scrollAvant);
+    }
+  }
+
   if(!profilCode||!sbPret())return;
   try{
     await Promise.all(m.ids.map(id=>rpc('definir_suivi',{p_code:profilCode,p_concours_id:id,p_suivi:!retirer})));
     etatProfil('Profil « '+profilCode+' » synchronisé ('+suivis.size+' alerte(s)).');
   }catch(e){
     suivis=avant;sauverCache(profilCode,suivis);
-    onglets();if(zoneCarte.hidden)afficher();
+    onglets('auto');if(zoneCarte.hidden)afficher();
     etatProfil('Erreur de sauvegarde sur le serveur : réessayez.');
   }
 }
@@ -350,14 +389,14 @@ document.getElementById('btn-vider-alertes').onclick=async()=>{
   suivis=new Set();
   sauverCache(profilCode,suivis);
   page=1;
-  onglets();if(zoneCarte.hidden)afficher();
+  onglets('auto');if(zoneCarte.hidden)afficher();
   if(!profilCode||!sbPret())return;
   try{
     await Promise.all(ids.map(id=>rpc('definir_suivi',{p_code:profilCode,p_concours_id:id,p_suivi:false})));
     etatProfil('Toutes les alertes ont été supprimées pour « '+profilCode+' ».');
   }catch(e){
     suivis=avant;sauverCache(profilCode,suivis);
-    onglets();if(zoneCarte.hidden)afficher();
+    onglets('auto');if(zoneCarte.hidden)afficher();
     etatProfil('Erreur lors de la suppression sur le serveur : réessayez.');
   }
 };
@@ -374,11 +413,9 @@ function centrerOngletActif(behavior='smooth'){
   if(actif)actif.scrollIntoView({inline:'center',block:'nearest',behavior});
 }
 function onglets(behavior='auto'){
-  const nbAlertes=tous.filter(m=>classe(m,'Alertes')).length;
+  majCompteursAlertes();
   const bAlerte=document.getElementById('btn-alertes');
   if(bAlerte){
-    bAlerte.textContent='🔔 ('+nbAlertes+')';
-    bAlerte.setAttribute('aria-pressed',choix==='Alertes');
     bAlerte.onclick=()=>{
       choix=(choix==='Alertes')?'Tous':'Alertes';
       page=1;
@@ -387,19 +424,19 @@ function onglets(behavior='auto'){
       afficher();
     };
   }
-  const barreAlertes=document.getElementById('alertes-barre');
-  if(barreAlertes)barreAlertes.hidden=!(choix==='Alertes'&&suivis.size>0);
   document.getElementById('onglets').replaceChildren(...[...ONGLETS.map(o=>o[0]),'Autres'].map(nom=>{
     const b=el('button',nom+' ('+tous.filter(m=>classe(m,nom)).length+')');
+    b.type='button';
     b.setAttribute('aria-pressed',nom===choix);
     b.onclick=()=>{choix=nom;page=1;try{localStorage.setItem('discipline',nom)}catch(e){}onglets('smooth');afficher()};
     return b}));
-  requestAnimationFrame(()=>centrerOngletActif(behavior));
+  if(behavior==='smooth')requestAnimationFrame(()=>centrerOngletActif(behavior));
 }
 const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
 function boutonAlerte(m,onToggle){
   const actif=estSuivi(m);
   const b=el('button',actif?'🔔 ✓':'🔔');
+  b.type='button';
   b.setAttribute('aria-pressed',actif);
   b.setAttribute('aria-label',actif?'Retirer l’alerte':'Activer l’alerte');
   b.title=actif?'Alerte active':'Activer l’alerte';
@@ -427,9 +464,9 @@ function afficher(){
   const nav=document.getElementById('pages');
   nav.hidden=!zoneCarte.hidden||total<=1;
   if(!nav.hidden){
-    const prec=el('button','←');prec.disabled=page<=1;prec.setAttribute('aria-label','Page précédente');
+    const prec=el('button','←');prec.type='button';prec.disabled=page<=1;prec.setAttribute('aria-label','Page précédente');
     prec.onclick=()=>{page--;afficher();window.scrollTo({top:0,behavior:'smooth'})};
-    const suiv=el('button','→');suiv.disabled=page>=total;suiv.setAttribute('aria-label','Page suivante');
+    const suiv=el('button','→');suiv.type='button';suiv.disabled=page>=total;suiv.setAttribute('aria-label','Page suivante');
     suiv.onclick=()=>{page++;afficher();window.scrollTo({top:0,behavior:'smooth'})};
     nav.replaceChildren(prec,el('span','Page '+page+' / '+total),suiv);
   }
@@ -475,8 +512,8 @@ function dessiner(res){
       }
       p.append(document.createTextNode(' - '+ville(m)+mention+' - '+disc));
       const acts=document.createElement('div');acts.className='actions';
-      const b=boutonAlerte(m,()=>{
-        basculer(m);
+      const b=boutonAlerte(m,async()=>{
+        await basculer(m);
         const actif=estSuivi(m);
         b.textContent=actif?'🔔 ✓':'🔔';
         b.setAttribute('aria-pressed',actif);
@@ -628,3 +665,4 @@ document.getElementById('q').oninput=()=>{page=1;afficher()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&profilCode)chargerProfil(profilCode)});
 charger();
 </script></body></html>
+```[cite: 1]
