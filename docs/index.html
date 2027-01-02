@@ -47,6 +47,10 @@ a{color:var(--lien);font-weight:600}
 #profil-box button{padding:0 11px}
 #profil-box .ligne-ntfy{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 #profil-box #profil-etat{margin:6px 0 0;font-size:13px;line-height:1.3}
+#profil-box .aide-ntfy{margin:6px 0 0;font-size:13px;line-height:1.35;color:var(--doux)}
+#profil-box .aide-ntfy a{font-weight:600}
+#profil-box .actions-ntfy{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#profil-box .actions-ntfy .bouton{min-height:36px;padding:0 10px;font-size:14px;border-radius:10px}
 @media(max-width:520px){
   #profil-box{padding:7px 8px;margin-bottom:8px}
   #profil-box input,#profil-box select,#profil-box button{min-height:36px;font-size:14px}
@@ -74,7 +78,14 @@ a{color:var(--lien);font-weight:600}
   </div>
   <div class="ligne-ntfy" hidden>
     <input id="ntfy-topic" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Topic ntfy (généré auto à la création)" aria-label="Topic ntfy">
-    <button id="enregistrer-ntfy" type="button">Enregistrer topic</button>
+    <button id="enregistrer-ntfy" type="button">Enregistrer</button>
+    <div class="actions-ntfy">
+      <button id="copier-ntfy" type="button">Copier</button>
+      <a id="ouvrir-ntfy" class="bouton bouton-info" href="https://ntfy.sh/app" target="_blank" rel="noopener noreferrer">Ouvrir dans ntfy</a>
+    </div>
+    <p class="aide-ntfy">
+      Pour recevoir les alertes sur téléphone : installez l’app gratuite <strong>ntfy</strong>, puis abonnez-vous à ce topic. Sur ordinateur, cliquez sur <em>Ouvrir dans ntfy</em>.
+    </p>
   </div>
   <p id="profil-etat">Chargement du profil…</p>
 </section>
@@ -112,6 +123,28 @@ const nettoyerTopic=v=>(v||'').trim().replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80);
 
 const btnToggleNtfy=document.getElementById('toggle-ntfy');
 const ligneNtfy=document.querySelector('.ligne-ntfy');
+const btnCopierNtfy=document.getElementById('copier-ntfy');
+const lienOuvrirNtfy=document.getElementById('ouvrir-ntfy');
+
+function majLienNtfy(){
+  const topic=nettoyerTopic(document.getElementById('ntfy-topic').value);
+  lienOuvrirNtfy.href=topic?'https://ntfy.sh/'+encodeURIComponent(topic):'https://ntfy.sh/app';
+}
+document.getElementById('ntfy-topic').addEventListener('input',majLienNtfy);
+
+btnCopierNtfy.onclick=async()=>{
+  const topic=nettoyerTopic(document.getElementById('ntfy-topic').value);
+  if(!topic)return;
+  try{
+    await navigator.clipboard.writeText(topic);
+    const t=btnCopierNtfy.textContent;
+    btnCopierNtfy.textContent='Copié';
+    setTimeout(()=>btnCopierNtfy.textContent=t,1500);
+  }catch(e){
+    etatProfil('Copiez manuellement le topic : '+topic);
+  }
+};
+
 function appliquerEtatNtfy(visible){
   ligneNtfy.hidden=!visible;
   btnToggleNtfy.setAttribute('aria-expanded',String(visible));
@@ -185,6 +218,7 @@ async function chargerProfil(code,{creer=false}={}){
     mettreUrlProfil('');
     suivis=lireCache('');
     topicInput.value=lireTopicCache('');
+    majLienNtfy();
     etatProfil('Mode local : créez un compte pour synchroniser vos alertes sur vos appareils.');
     onglets();if(zoneCarte.hidden)afficher();
     return;
@@ -194,6 +228,7 @@ async function chargerProfil(code,{creer=false}={}){
   mettreUrlProfil(propre);
   suivis=lireCache(propre);
   topicInput.value=lireTopicCache(propre);
+  majLienNtfy();
   onglets();if(zoneCarte.hidden)afficher();
 
   if(!sbPret()){etatProfil('Profil « '+propre+' » en cache local (Supabase à renseigner).');return}
@@ -204,6 +239,7 @@ async function chargerProfil(code,{creer=false}={}){
         topicSaisi=genererTopic(propre);
         topicInput.value=topicSaisi;
       }
+      majLienNtfy();
       await enregistrerTopicProfil(propre,topicSaisi);
       appliquerEtatNtfy(true);
     }
@@ -216,11 +252,13 @@ async function chargerProfil(code,{creer=false}={}){
         topicInput.value=topicServeur;
         sauverTopicCache(propre,topicServeur);
       }
+      majLienNtfy();
       etatProfil(creer
         ? 'Nouveau compte « '+propre+' » créé avec le topic ntfy « '+topicInput.value+' ».'
         : 'Profil « '+propre+' » synchronisé ('+suivis.size+' alerte(s)).');
     }else if(creer){
       await enregistrerTopicProfil(propre,topicSaisi);
+      majLienNtfy();
       etatProfil('Nouveau compte « '+propre+' » créé avec le topic ntfy « '+topicSaisi+' ».');
     }else{
       etatProfil('Profil « '+propre+' » introuvable sur le serveur — sélectionnez « Créer mon compte » puis OK.');
@@ -244,6 +282,7 @@ document.getElementById('enregistrer-ntfy').onclick=async e=>{
   const input=document.getElementById('ntfy-topic');
   const propreTopic=nettoyerTopic(input.value);
   input.value=propreTopic;
+  majLienNtfy();
   if(!profilCode){
     etatProfil('Créez ou chargez d’abord un compte avant d’enregistrer le topic.');
     return;
