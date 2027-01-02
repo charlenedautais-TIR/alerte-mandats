@@ -28,12 +28,20 @@ p{margin:0 0 4px;color:var(--doux);font-size:15px}
 .bouton{background:var(--teinte,var(--vert));border-color:var(--teinte,var(--vert));color:#fff}
 .bouton-info{background:var(--carte);border-color:var(--trait);color:var(--texte)}
 a{color:var(--lien);font-weight:600}
-#profil-box{background:var(--carte);border:1px solid var(--trait);border-radius:16px;padding:12px;margin:0 0 12px}
-#profil-box .ligne{display:flex;gap:8px;flex-wrap:wrap}
-#profil-box input{flex:1 1 180px;margin-bottom:0}
-#profil-box select{width:auto;flex:0 0 auto;margin-bottom:0;padding:0 12px}
-#profil-box .ligne-ntfy{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-#profil-box #profil-etat{margin:8px 0 0;font-size:14px}
+#profil-box{background:var(--carte);border:1px solid var(--trait);border-radius:14px;padding:8px 10px;margin:0 0 10px}
+#profil-box .ligne{display:flex;gap:6px;flex-wrap:nowrap;align-items:center}
+#profil-box input,#profil-box select,#profil-box button{min-height:38px;border-radius:10px;font-size:15px}
+#profil-box input{flex:1 1 0;min-width:0;margin-bottom:0;padding:0 10px}
+#profil-box select{width:auto;flex:0 1 auto;max-width:165px;margin-bottom:0;padding:0 8px}
+#profil-box button{padding:0 11px}
+#profil-box .ligne-ntfy{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#profil-box #profil-etat{margin:6px 0 0;font-size:13px;line-height:1.3}
+@media(max-width:520px){
+  #profil-box{padding:7px 8px;margin-bottom:8px}
+  #profil-box input,#profil-box select,#profil-box button{min-height:36px;font-size:14px}
+  #profil-box select{max-width:122px;padding:0 6px}
+  #profil-box button{padding:0 9px}
+}
 #carte{height:65vh;border-radius:16px;margin:12px 0}
 #pages{display:flex;justify-content:center;align-items:center;gap:12px;margin:16px 0}
 #pages button:disabled{opacity:.4}
