@@ -289,7 +289,14 @@ function boutonAlerte(m,onToggle){
   b.onclick=onToggle;
   return b;
 }
-function lien(a,texte,url,classeBtn=''){if(!/^https:\/\//.test(url))return;const l=el('a',texte);l.href=url;l.target='_blank';l.rel='noopener noreferrer';if(classeBtn)l.className=classeBtn;a.append(l)}
+function lien(a,texte,url,classeBtn='',icone=''){
+  if(!/^https:\/\//.test(url))return;
+  const l=el('a',icone||texte);
+  l.href=url;l.target='_blank';l.rel='noopener noreferrer';
+  if(classeBtn)l.className=classeBtn;
+  if(icone){l.setAttribute('aria-label',texte);l.title=texte}
+  a.append(l);
+}
 function afficher(){
   const q=document.getElementById('q').value.toLowerCase(), zone=document.getElementById('liste');
   const res=tous.filter(m=>estMetropole(m.departement)&&(!dep.value||region(m.departement)===dep.value)&&(!rayon.value||(km(m)!==null&&km(m)<=+rayon.value))&&classe(m,choix)&&(m.titre+m.date+m.discipline+ville(m)+lieu(m)).toLowerCase().includes(q));
@@ -332,7 +339,7 @@ function dessiner(res){
       const texteSource=(m.titre+' '+m.date+' '+m.discipline+' '+(m.statut||'')).toLowerCase();
       const mention=/annul[ée]/i.test(texteSource)?' (Annulé)':/report[ée]/i.test(texteSource)?' (Reporté)':'';
       const p=el('p',ville(m)+mention+', '+(m.discipline||'discipline non précisée')+', '+dates(m)+' ');
-      lien(p,'Mandat',m.mandat);lien(p,' Plus d’info',m.lien);
+      lien(p,'Mandat',m.mandat,'','📄');lien(p,' Plus d’info',m.lien,'','ℹ️');
       const b=boutonAlerte(m,()=>{
         basculer(m);
         const actif=estSuivi(m);
@@ -438,8 +445,8 @@ function fiche(m){
   if(!m.mandat)corps.append(el('p','Mandat pas encore disponible'));
   const b=boutonAlerte(m,()=>basculer(m));
   actions.append(b);
-  m.mandats.forEach(x=>lien(actions,x.nom,x.url,'bouton'));
-  lien(actions,'Plus d’info',m.lien);
+  m.mandats.forEach(x=>lien(actions,x.nom,x.url,'bouton','📄'));
+  lien(actions,'Plus d’info',m.lien,'','ℹ️');
   corps.append(actions);a.append(bloc,corps);return a;
 }
 const rayon=document.getElementById('rayon');
