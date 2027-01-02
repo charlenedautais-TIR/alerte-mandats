@@ -44,7 +44,7 @@ a{color:var(--lien);font-weight:600}
     <button id="charger-profil" type="button">Charger</button>
     <button id="creer-profil" type="button">Créer mon compte</button>
     <button id="btn-alertes" type="button" aria-pressed="false">Mes alertes (0)</button>
-    <button id="toggle-ntfy" type="button" aria-expanded="false">Topic ntfy</button>
+    <button id="toggle-ntfy" type="button" aria-expanded="false" hidden>Topic ntfy</button>
   </div>
   <div class="ligne-ntfy" hidden>
     <input id="ntfy-topic" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Topic ntfy (généré auto à la création)" aria-label="Topic ntfy">
@@ -272,6 +272,15 @@ function onglets(){
     return b}));
 }
 const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
+function boutonAlerte(m,onToggle){
+  const actif=estSuivi(m);
+  const b=el('button',actif?'🔔 ✓':'🔔');
+  b.setAttribute('aria-pressed',actif);
+  b.setAttribute('aria-label',actif?'Retirer l’alerte':'Activer l’alerte');
+  b.title=actif?'Alerte active':'Activer l’alerte';
+  b.onclick=onToggle;
+  return b;
+}
 function lien(a,texte,url,classeBtn=''){if(!/^https:\/\//.test(url))return;const l=el('a',texte);l.href=url;l.target='_blank';l.rel='noopener noreferrer';if(classeBtn)l.className=classeBtn;a.append(l)}
 function afficher(){
   const q=document.getElementById('q').value.toLowerCase(), zone=document.getElementById('liste');
@@ -316,7 +325,12 @@ function dessiner(res){
       const mention=/annul[ée]/i.test(texteSource)?' (Annulé)':/report[ée]/i.test(texteSource)?' (Reporté)':'';
       const p=el('p',ville(m)+mention+', '+(m.discipline||'discipline non précisée')+', '+dates(m)+' ');
       lien(p,'Mandat',m.mandat);lien(p,' Plus d’info',m.lien);
-      const b=el('button',estSuivi(m)?'Alerte ✓':'Alerte');b.onclick=()=>{basculer(m);b.textContent=estSuivi(m)?'Alerte ✓':'Alerte'};
+      const b=boutonAlerte(m,()=>{
+        basculer(m);
+        const actif=estSuivi(m);
+        b.textContent=actif?'🔔 ✓':'🔔';
+        b.setAttribute('aria-pressed',actif);
+      });
       p.append(b);bulle.append(p);
     });
     L.circleMarker(liste[0].position,{radius:7,color:'#14231c',weight:1,fillColor:liste.some(m=>m.mandat)?'#198754':'#e0342f',fillOpacity:.9}).bindPopup(bulle).addTo(points);
@@ -414,7 +428,7 @@ function fiche(m){
   const mention=/annul[ée]/i.test(texteSource)?' (Annulé)':/report[ée]/i.test(texteSource)?' (Reporté)':'';
   corps.append(el('h2',ville(m)+mention),el('p',lieu(m)),el('p',m.discipline||'Discipline non précisée'),el('p',dates(m)),el('p',distance(m)));
   if(!m.mandat)corps.append(el('p','Mandat pas encore disponible'));
-  const b=el('button',estSuivi(m)?'Alerte ✓':'Alerte');b.setAttribute('aria-pressed',estSuivi(m));b.onclick=()=>basculer(m);
+  const b=boutonAlerte(m,()=>basculer(m));
   actions.append(b);
   m.mandats.forEach(x=>lien(actions,x.nom,x.url,'bouton'));
   lien(actions,'Plus d’info',m.lien);
