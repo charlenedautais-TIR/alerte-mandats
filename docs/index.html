@@ -72,7 +72,8 @@ a{color:var(--lien);font-weight:600}
 #carte{height:65vh;border-radius:16px;margin:12px 0}
 #pages{display:flex;justify-content:center;align-items:center;gap:12px;margin:16px 0}
 #pages button:disabled{opacity:.4}
-.leaflet-popup-content{max-height:220px;overflow:auto;color:#122019}.leaflet-popup-content p{color:#122019}
+.leaflet-popup-content{max-height:220px;overflow:auto;color:#122019}.leaflet-popup-content p{color:#122019;display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.bulle-date{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--teinte,#0f3d2e);color:#fff;font-size:12px;font-weight:700;line-height:1.3;white-space:nowrap}
 .leaflet-popup-content .actions{gap:6px;margin-top:6px}
 .leaflet-popup-content button,.leaflet-popup-content .bouton{min-height:34px;padding:0 10px;font-size:14px;border-radius:10px}
 </style></head><body>
@@ -328,7 +329,8 @@ document.getElementById('btn-vider-alertes').onclick=async()=>{
   }
 };
 
-const ONGLETS=[['Tous',/./],['Salle 18 m',/18 ?m|salle/i],['Extérieur',/extérieur|\bTAE/i],['Campagne',/campagne/i],['3D',/\b3d\b/i],['Nature',/nature/i],['Beursault',/beursault/i],['Loisirs et jeunes',/loisir|jeunes|poussin|débutant/i]];
+const normaliserDiscipline=t=>String(t||'').replace(/tir\s+[àa]\s+l['’]arc\s+ext[ée]rieur|ext[ée]rieur/gi,'TAE');
+const ONGLETS=[['Tous',/./],['Salle 18 m',/18 ?m|salle/i],['TAE',/extérieur|exterieur|\bTAE\b/i],['Campagne',/campagne/i],['3D',/\b3d\b/i],['Nature',/nature/i],['Beursault',/beursault/i],['Loisirs et jeunes',/loisir|jeunes|poussin|débutant/i]];
 const classe=(m,nom)=>{if(nom==='Alertes')return m.ids.some(i=>suivis.has(i));
   const t=m.discipline||m.titre;
   if(nom==='Autres')return !ONGLETS.slice(1).some(o=>o[1].test(t));
@@ -416,7 +418,13 @@ function dessiner(res){
       const mention=/annul[ée]/i.test(texteSource)?' (Annulé)':/report[ée]/i.test(texteSource)?' (Reporté)':'';
       const d=jour(m);
       const dateCourte=d.j?(d.j+' '+d.mo):m.date;
-      const p=el('p',dateCourte+' - '+ville(m)+mention+' - '+(m.discipline||'discipline non précisée'));
+      const teinte=TEINTES.find(t=>t[0].test(m.discipline||m.titre));
+      const p=document.createElement('p');
+      const badgeDate=el('span',dateCourte);
+      badgeDate.className='bulle-date';
+      if(teinte)badgeDate.style.setProperty('--teinte',teinte[1]);
+      const disc=normaliserDiscipline(m.discipline)||'discipline non précisée';
+      p.append(badgeDate,document.createTextNode(' - '+ville(m)+mention+' - '+disc));
       const acts=document.createElement('div');acts.className='actions';
       const b=boutonAlerte(m,()=>{
         basculer(m);
@@ -443,7 +451,7 @@ vue.onclick=()=>{
 const cleVille=t=>sansAccent(t).replace(/\(.*?\)/g,'').replace(/\bste\b/g,'sainte').replace(/\bst\b/g,'saint').replace(/[^a-z0-9]/g,'');
 function categorie(m){
   const t=sansAccent(m.discipline||m.titre);
-  const c=[['18m',/18 ?m|salle/],['campagne',/campagne/],['nature',/nature/],['3d',/\b3d\b/],['beursault',/beursault/],['exterieur',/exterieur|\btae/]].find(x=>x[1].test(t));
+  const c=[['18m',/18 ?m|salle/],['campagne',/campagne/],['nature',/nature/],['3d',/\b3d\b/],['beursault',/beursault/],['tae',/exterieur|\btae/]].find(x=>x[1].test(t));
   return c?c[0]:cleVille(t);
 }
 function grouper(liste){
@@ -468,7 +476,7 @@ function grouper(liste){
     const retenus=ffta.length?ffta:avecMandat;
     const mandats=[];
     retenus.forEach(m=>{if(!mandats.some(x=>x.url===m.mandat))mandats.push({url:m.mandat,nom:para(m)&&!para(g[0])?'Mandat para-tir':mandats.length?'Mandat ('+m.source+')':'Ouvrir le mandat'})});
-    return {...g[0],source:[...new Set(g.map(m=>m.source))].join(' et '),position:(g.find(m=>m.position)||{}).position,ville:(g.find(m=>m.ville)||{}).ville,commune:(g.find(m=>m.commune)||{}).commune,ids:g.map(m=>m.id),discipline:[...new Set(g.map(m=>m.discipline))].filter(Boolean).join(' + '),mandats,mandat:mandats[0]?mandats[0].url:''};
+    return {...g[0],source:[...new Set(g.map(m=>m.source))].join(' et '),position:(g.find(m=>m.position)||{}).position,ville:(g.find(m=>m.ville)||{}).ville,commune:(g.find(m=>m.commune)||{}).commune,ids:g.map(m=>m.id),discipline:[...new Set(g.map(m=>normaliserDiscipline(m.discipline)))].filter(Boolean).join(' + '),mandats,mandat:mandats[0]?mandats[0].url:''};
   });
 }
 function km(m){
@@ -514,7 +522,7 @@ function jour(m){
   const moisLabel=multi&&m1!==m2?MOIS[m1]+'/'+MOIS[m2]:MOIS[m1];
   return{j:label,mo:moisLabel,multi,tri:p[0]};
 }
-const TEINTES=[[/18 ?m|salle/i,'#1565a8'],[/extérieur|\bTAE/i,'#b3261e'],[/campagne|nature|3d/i,'#2e6b3f'],[/beursault/i,'#6b3f8f'],[/loisir|jeunes|débutant/i,'#8a5a00']];
+const TEINTES=[[/18 ?m|salle/i,'#1565a8'],[/extérieur|exterieur|\bTAE\b/i,'#b3261e'],[/campagne|nature|3d/i,'#2e6b3f'],[/beursault/i,'#6b3f8f'],[/loisir|jeunes|débutant/i,'#8a5a00']];
 function fiche(m){
   const a=document.createElement('article'), bloc=el('div',''), corps=el('div',''), actions=el('div',''), d=jour(m);
   bloc.className='jour';actions.className='actions';
@@ -525,7 +533,7 @@ function fiche(m){
   bloc.append(bJour,el('span',d.j?d.mo:''));
   const texteSource=(m.titre+' '+m.date+' '+m.discipline+' '+(m.statut||'')).toLowerCase();
   const mention=/annul[ée]/i.test(texteSource)?' (Annulé)':/report[ée]/i.test(texteSource)?' (Reporté)':'';
-  corps.append(el('h2',ville(m)+mention),el('p',lieu(m)),el('p',m.discipline||'Discipline non précisée'),el('p',distance(m)));
+  corps.append(el('h2',ville(m)+mention),el('p',lieu(m)),el('p',normaliserDiscipline(m.discipline)||'Discipline non précisée'),el('p',distance(m)));
   const b=boutonAlerte(m,()=>basculer(m));
   actions.append(b);
   m.mandats.forEach(x=>lien(actions,x.nom,x.url,'bouton','📄'));
