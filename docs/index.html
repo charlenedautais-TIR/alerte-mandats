@@ -5,8 +5,8 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
-:root{--fond:#eef2f0;--carte:#fff;--texte:#122019;--doux:#52645b;--trait:#d5ded9;--or:#f2c500;--vert:#0f3d2e;--lien:#0a5fa8;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--fond:#0c1511;--carte:#17241e;--texte:#f0f6f3;--doux:#a3b7ad;--trait:#2c3d35;--lien:#85c4ff;color-scheme:dark}}
+:root{--fond:#eef2f0;--carte:#fff;--profil-fond:#dce9e3;--profil-trait:#8ca89a;--texte:#122019;--doux:#52645b;--trait:#d5ded9;--or:#f2c500;--vert:#0f3d2e;--lien:#0a5fa8;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--fond:#0c1511;--carte:#17241e;--profil-fond:#1c3128;--profil-trait:#446455;--texte:#f0f6f3;--doux:#a3b7ad;--trait:#2c3d35;--lien:#85c4ff;color-scheme:dark}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--fond);color:var(--texte);font:17px/1.4 -apple-system,sans-serif;padding:0 16px env(safe-area-inset-bottom)}
 h1{margin:0 -16px 14px;padding:calc(env(safe-area-inset-top) + 18px) 16px 16px;background:var(--vert);color:#fff;font-size:34px;border-bottom:6px solid var(--or)}
@@ -41,7 +41,7 @@ p{margin:0 0 4px;color:var(--doux);font-size:15px}
 .bouton{background:var(--teinte,var(--vert));border-color:var(--teinte,var(--vert));color:#fff}
 .bouton-info{background:var(--carte);border-color:var(--trait);color:var(--texte)}
 a{color:var(--lien);font-weight:600}
-#profil-box{background:var(--carte);border:1px solid var(--trait);border-radius:14px;padding:8px 10px;margin:0 0 10px}
+#profil-box{background:var(--profil-fond);border:2px solid var(--profil-trait);border-radius:14px;padding:8px 10px;margin:0 0 12px}
 #profil-box .ligne{display:flex;gap:6px;flex-wrap:nowrap;align-items:center}
 #profil-box input,#profil-box select,#profil-box button{min-height:38px;border-radius:10px;font-size:15px}
 #profil-box input{flex:1 1 0;min-width:0;margin-bottom:0;padding:0 10px}
