@@ -30,6 +30,7 @@ a{color:var(--lien);font-weight:600}
 #profil-box{background:var(--carte);border:1px solid var(--trait);border-radius:16px;padding:12px;margin:0 0 12px}
 #profil-box .ligne{display:flex;gap:8px;flex-wrap:wrap}
 #profil-box input{flex:1 1 180px;margin-bottom:0}
+#profil-box select{width:auto;flex:0 0 auto;margin-bottom:0;padding:0 12px}
 #profil-box .ligne-ntfy{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 #profil-box #profil-etat{margin:8px 0 0;font-size:14px}
 #carte{height:65vh;border-radius:16px;margin:12px 0}
@@ -41,8 +42,11 @@ a{color:var(--lien);font-weight:600}
 <section id="profil-box" aria-label="Profil personnel">
   <div class="ligne">
     <input id="code-profil" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Mon pseudo" aria-label="Code profil">
-    <button id="charger-profil" type="button">Charger</button>
-    <button id="creer-profil" type="button">Créer mon compte</button>
+    <select id="action-profil" aria-label="Action sur le profil">
+      <option value="charger">Charger</option>
+      <option value="creer">Créer mon compte</option>
+    </select>
+    <button id="valider-profil" type="button">OK</button>
     <button id="btn-alertes" type="button" aria-pressed="false">Mes alertes (0)</button>
     <button id="toggle-ntfy" type="button" aria-expanded="false" hidden>Topic ntfy</button>
   </div>
@@ -191,7 +195,7 @@ async function chargerProfil(code,{creer=false}={}){
       await enregistrerTopicProfil(propre,topicSaisi);
       etatProfil('Nouveau compte « '+propre+' » créé avec le topic ntfy « '+topicSaisi+' ».');
     }else{
-      etatProfil('Profil « '+propre+' » introuvable sur le serveur — cliquez sur « Créer mon compte » pour l’enregistrer.');
+      etatProfil('Profil « '+propre+' » introuvable sur le serveur — sélectionnez « Créer mon compte » puis OK.');
     }
   }catch(e){
     etatProfil('Hors ligne : affichage du cache local pour « '+propre+' ».');
@@ -199,10 +203,14 @@ async function chargerProfil(code,{creer=false}={}){
   onglets();if(zoneCarte.hidden)afficher();
 }
 
-document.getElementById('charger-profil').onclick=()=>chargerProfil(document.getElementById('code-profil').value);
-document.getElementById('creer-profil').onclick=()=>{
+document.getElementById('valider-profil').onclick=()=>{
+  const action=document.getElementById('action-profil').value;
   const saisi=nettoyerCode(document.getElementById('code-profil').value);
-  chargerProfil(saisi||genererCode(),{creer:true});
+  if(action==='creer'){
+    chargerProfil(saisi||genererCode(),{creer:true});
+  }else{
+    chargerProfil(saisi);
+  }
 };
 document.getElementById('enregistrer-ntfy').onclick=async e=>{
   const input=document.getElementById('ntfy-topic');
