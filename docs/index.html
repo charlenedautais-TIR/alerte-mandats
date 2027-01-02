@@ -159,28 +159,6 @@ function majLienNtfy(){
 }
 document.getElementById('ntfy-topic').addEventListener('input',majLienNtfy);
 
-btnCopierNtfy.onclick=async()=>{
-  const topic=nettoyerTopic(document.getElementById('ntfy-topic').value);
-  if(!topic)return;
-  try{
-    await navigator.clipboard.writeText(topic);
-    const t=btnCopierNtfy.textContent;
-    btnCopierNtfy.textContent='Copié';
-    setTimeout(()=>btnCopierNtfy.textContent=t,1500);
-  }catch(e){
-    etatProfil('Copiez manuellement le topic : '+topic);
-  }
-};
-
-function appliquerEtatNtfy(visible){
-  ligneNtfy.hidden=!visible;
-  btnToggleNtfy.setAttribute('aria-expanded',String(visible));
-  btnToggleNtfy.setAttribute('aria-pressed',String(visible));
-  btnToggleNtfy.textContent=visible?'Masquer':'S’abonner';
-}
-appliquerEtatNtfy(false);
-btnToggleNtfy.onclick=()=>appliquerEtatNtfy(ligneNtfy.hidden);
-
 function lireCodeInitial(){
   const p=new URLSearchParams(location.search).get('profil');
   if(p&&nettoyerCode(p))return nettoyerCode(p);
@@ -191,11 +169,46 @@ let suivis=new Set();
 
 const cleCache=code=>'suivis_'+(code||'invite');
 const cleTopic=code=>'ntfy_topic_'+(code||'invite');
+const cleAbonne=code=>'ntfy_abonne_'+(code||'invite');
 function lireCache(code){try{return new Set(JSON.parse(localStorage.getItem(cleCache(code))||'[]'))}catch(e){return new Set()}}
 function sauverCache(code,set){try{localStorage.setItem(cleCache(code),JSON.stringify([...set]))}catch(e){}}
 function lireTopicCache(code){try{return localStorage.getItem(cleTopic(code))||''}catch(e){return ''}}
 function sauverTopicCache(code,topic){try{if(topic)localStorage.setItem(cleTopic(code),topic);else localStorage.removeItem(cleTopic(code))}catch(e){}}
+function lireAbonne(code){try{return localStorage.getItem(cleAbonne(code))==='1'}catch(e){return false}}
+function sauverAbonne(code,val){try{if(val)localStorage.setItem(cleAbonne(code),'1');else localStorage.removeItem(cleAbonne(code))}catch(e){}}
 function etatProfil(txt){document.getElementById('profil-etat').textContent=txt}
+
+function appliquerEtatNtfy(visible,{abonne=lireAbonne(profilCode)}={}){
+  ligneNtfy.hidden=!visible;
+  btnToggleNtfy.setAttribute('aria-expanded',String(visible));
+  btnToggleNtfy.setAttribute('aria-pressed',String(abonne));
+  btnToggleNtfy.textContent=visible?'Masquer':(abonne?'✅':'S’abonner');
+}
+appliquerEtatNtfy(false,{abonne:lireAbonne(profilCode)});
+btnToggleNtfy.onclick=()=>appliquerEtatNtfy(ligneNtfy.hidden,{abonne:lireAbonne(profilCode)});
+
+btnCopierNtfy.onclick=async()=>{
+  const topic=nettoyerTopic(document.getElementById('ntfy-topic').value);
+  if(!topic)return;
+  try{
+    await navigator.clipboard.writeText(topic);
+    sauverAbonne(profilCode,true);
+    appliquerEtatNtfy(true,{abonne:true});
+    const t=btnCopierNtfy.textContent;
+    btnCopierNtfy.textContent='Copié';
+    setTimeout(()=>btnCopierNtfy.textContent=t,1500);
+  }catch(e){
+    etatProfil('Copiez manuellement le topic : '+topic);
+  }
+};
+
+lienOuvrirNtfy.addEventListener('click',()=>{
+  const topic=nettoyerTopic(document.getElementById('ntfy-topic').value);
+  if(!topic)return;
+  sauverAbonne(profilCode,true);
+  btnToggleNtfy.setAttribute('aria-pressed','true');
+  if(ligneNtfy.hidden)btnToggleNtfy.textContent='Abonné ✅';
+});
 
 function mettreUrlProfil(code){
   const u=new URL(location.href);
@@ -247,7 +260,8 @@ async function chargerProfil(code,{creer=false}={}){
     suivis=lireCache('');
     topicInput.value=lireTopicCache('');
     majLienNtfy();
-    etatProfil('Mode local : créez un compte pour synchroniser vos alertes sur vos appareils.');
+    appliquerEtatNtfy(false,{abonne:lireAbonne('')});
+    etatProfil('Mode local : inscrivez-vous pour synchroniser vos alertes sur vos appareils.');
     onglets();if(zoneCarte.hidden)afficher();
     return;
   }
@@ -257,6 +271,7 @@ async function chargerProfil(code,{creer=false}={}){
   suivis=lireCache(propre);
   topicInput.value=lireTopicCache(propre);
   majLienNtfy();
+  appliquerEtatNtfy(false,{abonne:lireAbonne(propre)});
   onglets();if(zoneCarte.hidden)afficher();
 
   if(!sbPret()){etatProfil('Profil « '+propre+' » en cache local (Supabase à renseigner).');return}
@@ -268,8 +283,9 @@ async function chargerProfil(code,{creer=false}={}){
         topicInput.value=topicSaisi;
       }
       majLienNtfy();
+      sauverAbonne(propre,false);
       await enregistrerTopicProfil(propre,topicSaisi);
-      appliquerEtatNtfy(true);
+      appliquerEtatNtfy(true,{abonne:false});
     }
     const data=await rpc('lire_profil',{p_code:propre});
     if(data&&data.existe){
@@ -281,15 +297,17 @@ async function chargerProfil(code,{creer=false}={}){
         sauverTopicCache(propre,topicServeur);
       }
       majLienNtfy();
+      appliquerEtatNtfy(creer?true:false,{abonne:creer?false:lireAbonne(propre)});
       etatProfil(creer
         ? 'Nouveau compte « '+propre+' » créé avec le topic ntfy « '+topicInput.value+' ».'
         : 'Profil « '+propre+' » synchronisé ('+suivis.size+' alerte(s)).');
     }else if(creer){
       await enregistrerTopicProfil(propre,topicSaisi);
       majLienNtfy();
+      appliquerEtatNtfy(true,{abonne:false});
       etatProfil('Nouveau compte « '+propre+' » créé avec le topic ntfy « '+topicSaisi+' ».');
     }else{
-      etatProfil('Profil « '+propre+' » introuvable sur le serveur — sélectionnez « Créer mon compte » puis OK.');
+      etatProfil('Profil « '+propre+' » introuvable sur le serveur — sélectionnez « S’inscrire » puis OK.');
     }
   }catch(e){
     etatProfil('Hors ligne : affichage du cache local pour « '+propre+' ».');
