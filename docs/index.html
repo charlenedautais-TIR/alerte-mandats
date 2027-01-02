@@ -44,11 +44,10 @@ a{color:var(--lien);font-weight:600}
 #profil-box input,#profil-box select,#profil-box button{min-height:38px;border-radius:10px;font-size:15px}
 #profil-box input{flex:1 1 0;min-width:0;margin-bottom:0;padding:0 10px}
 #profil-box select{width:auto;flex:0 1 auto;max-width:165px;margin-bottom:0;padding:0 8px}
-#profil-box button{padding:0 11px}
+#profil-box button{padding:0 11px;white-space:nowrap}
 #profil-box .ligne-ntfy{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 #profil-box #profil-etat{margin:6px 0 0;font-size:13px;line-height:1.3}
 #profil-box .aide-ntfy{margin:6px 0 0;font-size:13px;line-height:1.35;color:var(--doux)}
-#profil-box .aide-ntfy a{font-weight:600}
 #profil-box .actions-ntfy{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 #profil-box .actions-ntfy .bouton{min-height:36px;padding:0 10px;font-size:14px;border-radius:10px}
 @media(max-width:520px){
@@ -74,7 +73,7 @@ a{color:var(--lien);font-weight:600}
     </select>
     <button id="valider-profil" type="button">OK</button>
     <button id="btn-alertes" type="button" aria-pressed="false" aria-label="Mes alertes" title="Mes alertes">🔔 (0)</button>
-    <button id="toggle-ntfy" type="button" aria-expanded="false" hidden>Topic ntfy</button>
+    <button id="toggle-ntfy" type="button" aria-expanded="false">S’abonner</button>
   </div>
   <div class="ligne-ntfy" hidden>
     <input id="ntfy-topic" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Topic ntfy (généré auto à la création)" aria-label="Topic ntfy">
@@ -148,7 +147,8 @@ btnCopierNtfy.onclick=async()=>{
 function appliquerEtatNtfy(visible){
   ligneNtfy.hidden=!visible;
   btnToggleNtfy.setAttribute('aria-expanded',String(visible));
-  btnToggleNtfy.textContent=visible?'Masquer topic':'Topic ntfy';
+  btnToggleNtfy.setAttribute('aria-pressed',String(visible));
+  btnToggleNtfy.textContent=visible?'Masquer':'S’abonner';
 }
 appliquerEtatNtfy(false);
 btnToggleNtfy.onclick=()=>appliquerEtatNtfy(ligneNtfy.hidden);
