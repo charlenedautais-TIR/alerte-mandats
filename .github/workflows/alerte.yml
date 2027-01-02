@@ -20,12 +20,13 @@ jobs:
       - run: pip install requests beautifulsoup4
 
       - name: Vérifier SUPABASE_URL et la clé
+        timeout-minutes: 1
         env:
           PYTHONUNBUFFERED: "1"
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
-          python -u - <<'EOF'
+          python - <<'EOF'
           import os
           from urllib.parse import urlparse
 
@@ -48,6 +49,7 @@ jobs:
           EOF
 
       - name: Vérifier les mandats et envoyer les alertes
+        timeout-minutes: 5
         env:
           PYTHONUNBUFFERED: "1"
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
