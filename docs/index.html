@@ -15,6 +15,8 @@ input,select{width:100%;padding:0 12px;margin-bottom:8px}
 .filtres-ligne{display:grid;grid-template-columns:minmax(0,1.35fr) repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
 .filtres-ligne input,.filtres-ligne select{margin-bottom:0;min-width:0}
 @media(max-width:520px){
+  body{padding:0 10px env(safe-area-inset-bottom)}
+  h1{margin:0 -10px 10px;padding:calc(env(safe-area-inset-top) + 14px) 10px 12px;font-size:28px}
   .filtres-ligne{gap:6px;margin-bottom:6px}
   .filtres-ligne input,.filtres-ligne select{min-height:38px;border-radius:10px;padding:0 7px;font-size:13.5px}
 }
@@ -45,16 +47,26 @@ a{color:var(--lien);font-weight:600}
 #profil-box input{flex:1 1 0;min-width:0;margin-bottom:0;padding:0 10px}
 #profil-box select{width:auto;flex:0 1 auto;max-width:165px;margin-bottom:0;padding:0 8px}
 #profil-box button{padding:0 11px;white-space:nowrap}
-#profil-box .ligne-ntfy{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#profil-box .ligne-ntfy{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+#profil-box .ligne-ntfy input{flex:1 1 180px;min-height:36px;font-size:14px}
 #profil-box #profil-etat{margin:6px 0 0;font-size:13px;line-height:1.3}
-#profil-box .aide-ntfy{margin:6px 0 0;font-size:13px;line-height:1.35;color:var(--doux)}
-#profil-box .actions-ntfy{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-#profil-box .actions-ntfy .bouton{min-height:36px;padding:0 10px;font-size:14px;border-radius:10px}
+#profil-box .aide-ntfy{flex:1 0 100%;margin:4px 0 0;font-size:12.5px;line-height:1.35;color:var(--doux)}
+#profil-box .aide-ntfy a{font-weight:600}
+#profil-box .actions-ntfy{display:flex;gap:6px;flex-wrap:wrap}
+#profil-box .actions-ntfy button,#profil-box .actions-ntfy .bouton{min-height:36px;padding:0 10px;font-size:13.5px;border-radius:10px}
 @media(max-width:520px){
-  #profil-box{padding:7px 8px;margin-bottom:8px}
-  #profil-box input,#profil-box select,#profil-box button{min-height:36px;font-size:14px}
-  #profil-box select{max-width:122px;padding:0 6px}
-  #profil-box button{padding:0 9px}
+  #profil-box{padding:6px 7px;margin-bottom:8px;border-radius:12px}
+  #profil-box .ligne{gap:4px}
+  #profil-box input,#profil-box select,#profil-box button{min-height:34px;font-size:13px;border-radius:9px}
+  #profil-box input{padding:0 7px}
+  #profil-box select{max-width:96px;padding:0 4px}
+  #profil-box button{padding:0 7px}
+  #profil-box .ligne-ntfy{gap:5px}
+  #profil-box .ligne-ntfy input{flex:1 1 100%;min-height:34px;font-size:13px}
+  #profil-box .actions-ntfy{width:100%;gap:5px}
+  #profil-box .actions-ntfy button,#profil-box .actions-ntfy .bouton{flex:1 1 0;min-height:34px;padding:0 8px;font-size:13px}
+  #profil-box #profil-etat{font-size:12px}
+  #profil-box .aide-ntfy{font-size:12px}
 }
 #carte{height:65vh;border-radius:16px;margin:12px 0}
 #pages{display:flex;justify-content:center;align-items:center;gap:12px;margin:16px 0}
@@ -76,14 +88,13 @@ a{color:var(--lien);font-weight:600}
     <button id="toggle-ntfy" type="button" aria-expanded="false">S’abonner</button>
   </div>
   <div class="ligne-ntfy" hidden>
-    <input id="ntfy-topic" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Topic ntfy (généré auto à la création)" aria-label="Topic ntfy">
-    <button id="enregistrer-ntfy" type="button">Enregistrer</button>
+    <input id="ntfy-topic" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Topic ntfy (généré auto à la création)" aria-label="Topic ntfy" readonly>
     <div class="actions-ntfy">
       <button id="copier-ntfy" type="button">Copier</button>
       <a id="ouvrir-ntfy" class="bouton bouton-info" href="https://ntfy.sh/app" target="_blank" rel="noopener noreferrer">Ouvrir dans ntfy</a>
     </div>
     <p class="aide-ntfy">
-      Pour recevoir les alertes sur téléphone : installez l’app gratuite <strong>ntfy</strong>, puis abonnez-vous à ce topic. Sur ordinateur, cliquez sur <em>Ouvrir dans ntfy</em>.
+      Sur téléphone : installez l’app gratuite <strong>ntfy</strong> et abonnez-vous à ce topic. Sur ordinateur : <em>Ouvrir dans ntfy</em>.
     </p>
   </div>
   <p id="profil-etat">Chargement du profil…</p>
@@ -276,31 +287,6 @@ document.getElementById('valider-profil').onclick=()=>{
     chargerProfil(saisi||genererCode(),{creer:true});
   }else{
     chargerProfil(saisi);
-  }
-};
-document.getElementById('enregistrer-ntfy').onclick=async e=>{
-  const input=document.getElementById('ntfy-topic');
-  const propreTopic=nettoyerTopic(input.value);
-  input.value=propreTopic;
-  majLienNtfy();
-  if(!profilCode){
-    etatProfil('Créez ou chargez d’abord un compte avant d’enregistrer le topic.');
-    return;
-  }
-  sauverTopicCache(profilCode,propreTopic);
-  if(!sbPret()){
-    etatProfil('Topic enregistré en cache local (Supabase non configuré).');
-    return;
-  }
-  try{
-    await enregistrerTopicProfil(profilCode,propreTopic);
-    etatProfil(propreTopic
-      ? 'Topic ntfy « '+propreTopic+' » enregistré pour « '+profilCode+' ».'
-      : 'Topic ntfy retiré pour « '+profilCode+' ».');
-    const t=e.target.textContent;e.target.textContent='Enregistré';
-    setTimeout(()=>e.target.textContent=t,1500);
-  }catch(err){
-    etatProfil('Erreur lors de l’enregistrement du topic ntfy : réessayez.');
   }
 };
 
