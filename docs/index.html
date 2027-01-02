@@ -330,6 +330,7 @@ document.getElementById('btn-vider-alertes').onclick=async()=>{
 };
 
 const normaliserDiscipline=t=>String(t||'').replace(/tir\s+[àa]\s+l['’]arc\s+ext[ée]rieur|ext[ée]rieur/gi,'TAE');
+const estParaTir=m=>/\bpara[\s-]?tir\b/i.test(String(m.discipline||'')+' '+String(m.titre||''));
 const ONGLETS=[['Tous',/./],['Salle 18 m',/18 ?m|salle/i],['TAE',/extérieur|exterieur|\bTAE\b/i],['Campagne',/campagne/i],['3D',/\b3d\b/i],['Nature',/nature/i],['Beursault',/beursault/i],['Loisirs et jeunes',/loisir|jeunes|poussin|débutant/i]];
 const classe=(m,nom)=>{if(nom==='Alertes')return m.ids.some(i=>suivis.has(i));
   const t=m.discipline||m.titre;
@@ -468,7 +469,7 @@ function grouper(liste){
     const autre=lots.find(([c,h])=>h!==g&&h.length&&!h.some(cd94)&&(cle.startsWith('|')?c.split('|')[1]===cle.split('|')[1]:c.split('|').slice(0,2).join()===cle.split('|').slice(0,2).join())
       &&famille(c)===famille(cle)&&h.some(x=>pres(x.position,(g.find(y=>y.position)||{}).position)||(!sansVille(x)&&g.some(y=>sansVille(y)&&cleVille(y.titre).includes(cleVille(ville(x)))))));
     if(autre)autre[1].push(...g.splice(0));});
-  return lots.map(l=>l[1]).filter(g=>g.length).map(g=>{
+  return lots.map(l=>l[1]).filter(g=>g.length&&!g.every(estParaTir)).map(g=>{
     const para=m=>/para/i.test(m.discipline);
     g.sort((x,y)=>para(x)-para(y));
     const avecMandat=g.filter(m=>m.mandat);
