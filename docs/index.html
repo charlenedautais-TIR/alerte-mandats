@@ -32,9 +32,10 @@ nav{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px}
 #alertes-barre{display:flex;justify-content:flex-end;margin:10px 0 4px}
 #btn-vider-alertes{min-height:38px;padding:0 12px;font-size:14px;border-color:#b3261e;color:#b3261e}
 @media(prefers-color-scheme:dark){#btn-vider-alertes{border-color:#ff8a80;color:#ff8a80}}
-article{display:grid;grid-template-columns:62px minmax(0,1fr);gap:14px;background:var(--carte);border:2px solid var(--teinte,var(--trait));border-radius:16px;padding:14px;margin:12px 0}
-.jour{align-self:start;text-align:center;border-radius:12px;padding:8px 0;background:var(--teinte,#52645b);color:#fff}
-.jour b{display:block;font-size:26px;line-height:1.1}
+article{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;background:var(--carte);border:2px solid var(--teinte,var(--trait));border-radius:16px;padding:14px;margin:12px 0}
+.jour{align-self:start;text-align:center;border-radius:12px;padding:8px 4px;background:var(--teinte,#52645b);color:#fff}
+.jour b{display:block;font-size:24px;line-height:1.1}
+.jour b.plage{font-size:17px;line-height:1.25;padding:3px 0}
 h2{font-size:18px;line-height:1.25;margin:0 0 4px;overflow-wrap:anywhere}
 p{margin:0 0 4px;color:var(--doux);font-size:15px}
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px}
@@ -413,7 +414,9 @@ function dessiner(res){
     liste.forEach(m=>{
       const texteSource=(m.titre+' '+m.date+' '+m.discipline+' '+(m.statut||'')).toLowerCase();
       const mention=/annul[ée]/i.test(texteSource)?' (Annulé)':/report[ée]/i.test(texteSource)?' (Reporté)':'';
-      const p=el('p',ville(m)+mention+', '+(m.discipline||'discipline non précisée')+', '+dates(m));
+      const d=jour(m);
+      const dateCourte=d.j?(d.j+' '+d.mo):m.date;
+      const p=el('p',ville(m)+mention+', '+(m.discipline||'discipline non précisée')+', '+dateCourte);
       const acts=document.createElement('div');acts.className='actions';
       const b=boutonAlerte(m,()=>{
         basculer(m);
@@ -484,11 +487,6 @@ const REGIONS={'Auvergne-Rhône-Alpes':'01 03 07 15 26 38 42 43 63 69 73 74','Bo
 const region=c=>Object.keys(REGIONS).find(r=>REGIONS[r].split(' ').includes(depCode(c)))||'';
 const ville=m=>m.ville||(m.commune?m.commune.split('|')[1]:'')||m.titre;
 const lieu=m=>DEPS[depCode(m.departement)]?region(m.departement)+', '+DEPS[depCode(m.departement)]+' ('+depCode(m.departement)+')':'Département non précisé';
-function dates(m){
-  const p=periode(m.date);if(!p)return m.date;
-  const f=n=>n%100+' '+PLEINS[Math.floor(n/100)%100-1]+' '+Math.floor(n/10000);
-  return p[0]===p[1]?f(p[0]):'Du '+f(p[0])+' au '+f(p[1]);
-}
 const estSuivi=m=>m.ids.every(i=>suivis.has(i));
 const MOIS=['janv','févr','mars','avr','mai','juin','juil','août','sept','oct','nov','déc'];
 const PLEINS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
@@ -508,7 +506,13 @@ function periode(texte){
 }
 function jour(m){
   const p=periode(m.date);
-  return p?{j:p[0]%100,mo:Math.floor(p[0]/100)%100-1,tri:p[0]}:{tri:1e9};
+  if(!p)return{tri:1e9};
+  const d1=p[0]%100, m1=Math.floor(p[0]/100)%100-1;
+  const d2=p[1]%100, m2=Math.floor(p[1]/100)%100-1;
+  const multi=p[0]!==p[1];
+  const label=multi?d1+'-'+d2:String(d1);
+  const moisLabel=multi&&m1!==m2?MOIS[m1]+'/'+MOIS[m2]:MOIS[m1];
+  return{j:label,mo:moisLabel,multi,tri:p[0]};
 }
 const TEINTES=[[/18 ?m|salle/i,'#1565a8'],[/extérieur|\bTAE/i,'#b3261e'],[/campagne|nature|3d/i,'#2e6b3f'],[/beursault/i,'#6b3f8f'],[/loisir|jeunes|débutant/i,'#8a5a00']];
 function fiche(m){
@@ -516,10 +520,12 @@ function fiche(m){
   bloc.className='jour';actions.className='actions';
   const teinte=TEINTES.find(t=>t[0].test(m.discipline||m.titre));
   if(teinte){bloc.style.setProperty('--teinte',teinte[1]);a.style.setProperty('--teinte',teinte[1])}
-  bloc.append(el('b',d.j||'?'),el('span',d.j?MOIS[d.mo]:''));
+  const bJour=el('b',d.j||'?');
+  if(d.multi)bJour.className='plage';
+  bloc.append(bJour,el('span',d.j?d.mo:''));
   const texteSource=(m.titre+' '+m.date+' '+m.discipline+' '+(m.statut||'')).toLowerCase();
   const mention=/annul[ée]/i.test(texteSource)?' (Annulé)':/report[ée]/i.test(texteSource)?' (Reporté)':'';
-  corps.append(el('h2',ville(m)+mention),el('p',lieu(m)),el('p',m.discipline||'Discipline non précisée'),el('p',dates(m)),el('p',distance(m)));
+  corps.append(el('h2',ville(m)+mention),el('p',lieu(m)),el('p',m.discipline||'Discipline non précisée'),el('p',distance(m)));
   if(!m.mandat)corps.append(el('p','Mandat pas encore disponible'));
   const b=boutonAlerte(m,()=>basculer(m));
   actions.append(b);
