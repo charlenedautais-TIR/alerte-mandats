@@ -13,7 +13,6 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
 
 import requests
 
@@ -223,7 +222,7 @@ def envoyer_ntfy(
     if not topic_propre:
         return
     headers = {
-        "Title": quote(titre, safe=""),
+        "Title": titre.encode("utf-8").decode("latin-1"),
         "Priority": "default",
     }
     if click_url.startswith("https://"):
