@@ -18,7 +18,44 @@ jobs:
           python-version: "3.12"
 
       - run: pip install requests beautifulsoup4
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install requests beautifulsoup4
+
+      - name: Vérifier SUPABASE_URL
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          python - <<'EOF'
+          import os
+          from urllib.parse import urlparse
+
+          raw = os.environ.get("SUPABASE_URL", "")
+          clean = raw.strip().rstrip("/")
+          parsed = urlparse(clean)
+          key_len = len((os.environ.get("SUPABASE_SERVICE_KEY") or "").strip())
+
+          print(f"raw_len={len(raw)} clean_len={len(clean)} scheme={parsed.scheme!r} host={parsed.netloc!r} key_len={key_len}")
+          if parsed.scheme != "https" or not parsed.netloc or raw != clean:
+              raise SystemExit("SUPABASE_URL invalide ou mal formée (attendu: https://<projet>.supabase.co)")
+          EOF
+
+      - name: Vérifier les mandats et envoyer les alertes
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          # ...
+        run: python alerte.py
+        
       - name: Vérifier les mandats et envoyer les alertes
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
