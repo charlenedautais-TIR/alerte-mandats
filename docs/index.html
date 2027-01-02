@@ -20,7 +20,12 @@ input,select{width:100%;padding:0 12px;margin-bottom:8px}
 }
 button,.bouton{flex:none;padding:0 16px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#122019}
-nav{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px}
+#onglets button{min-height:36px;padding:0 11px;font-size:14px;border-radius:10px;white-space:nowrap}
+@media(max-width:520px){
+  nav{gap:5px;padding:2px 0 8px}
+  #onglets button{min-height:34px;padding:0 9px;font-size:13px}
+}
 #vue{width:100%;background:var(--vert);border-color:var(--vert);color:#fff}
 #alertes-barre{display:flex;justify-content:flex-end;margin:10px 0 4px}
 #btn-vider-alertes{min-height:38px;padding:0 12px;font-size:14px;border-color:#b3261e;color:#b3261e}
@@ -95,11 +100,11 @@ const DOM_TOM=new Set(['971','972','973','974','975','976','977','978','986','98
 const depCode=v=>String(v||'').trim().toUpperCase();
 const estMetropole=v=>{const c=depCode(v);return c!==''&&!DOM_TOM.has(c)};
 
-let tous=[], choix='Disciplines (toutes)', page=1;
+let tous=[], choix='Tous', page=1;
 const PAR_PAGE=20;
 try{
   const saved=localStorage.getItem('discipline')||'';
-  choix=(!saved||saved==='Tous'||saved==='Toutes les disciplines')?'Disciplines (toutes)':saved;
+  choix=(!saved||saved==='Disciplines (toutes)'||saved==='Toutes les disciplines')?'Tous':saved;
 }catch(e){}
 
 const nettoyerCode=v=>(v||'').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,40);
@@ -297,7 +302,7 @@ document.getElementById('btn-vider-alertes').onclick=async()=>{
   }
 };
 
-const ONGLETS=[['Disciplines (toutes)',/./],['Salle 18 m',/18 ?m|salle/i],['Extérieur',/extérieur|\bTAE/i],['Campagne',/campagne/i],['3D',/\b3d\b/i],['Nature',/nature/i],['Beursault',/beursault/i],['Loisirs et jeunes',/loisir|jeunes|poussin|débutant/i]];
+const ONGLETS=[['Tous',/./],['Salle 18 m',/18 ?m|salle/i],['Extérieur',/extérieur|\bTAE/i],['Campagne',/campagne/i],['3D',/\b3d\b/i],['Nature',/nature/i],['Beursault',/beursault/i],['Loisirs et jeunes',/loisir|jeunes|poussin|débutant/i]];
 const classe=(m,nom)=>{if(nom==='Alertes')return m.ids.some(i=>suivis.has(i));
   const t=m.discipline||m.titre;
   if(nom==='Autres')return !ONGLETS.slice(1).some(o=>o[1].test(t));
@@ -309,7 +314,7 @@ function onglets(){
     bAlerte.textContent='🔔 ('+nbAlertes+')';
     bAlerte.setAttribute('aria-pressed',choix==='Alertes');
     bAlerte.onclick=()=>{
-      choix=(choix==='Alertes')?'Disciplines (toutes)':'Alertes';
+      choix=(choix==='Alertes')?'Tous':'Alertes';
       page=1;
       try{localStorage.setItem('discipline',choix)}catch(e){}
       onglets();
