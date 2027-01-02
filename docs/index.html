@@ -46,8 +46,9 @@ a{color:var(--lien);font-weight:600}
     <button id="charger-profil" type="button">Charger</button>
     <button id="creer-profil" type="button">Créer mon compte</button>
     <button id="copier-lien" type="button">Copier mon lien</button>
+    <button id="toggle-ntfy" type="button" aria-expanded="false">Topic ntfy</button>
   </div>
-  <div class="ligne-ntfy">
+  <div class="ligne-ntfy" hidden>
     <input id="ntfy-topic" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Topic ntfy (généré auto à la création)" aria-label="Topic ntfy">
     <button id="enregistrer-ntfy" type="button">Enregistrer topic</button>
   </div>
@@ -81,6 +82,16 @@ try{choix=localStorage.getItem('discipline')||'Tous'}catch(e){}
 
 const nettoyerCode=v=>(v||'').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,40);
 const nettoyerTopic=v=>(v||'').trim().replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80);
+
+const btnToggleNtfy=document.getElementById('toggle-ntfy');
+const ligneNtfy=document.querySelector('.ligne-ntfy');
+function appliquerEtatNtfy(visible){
+  ligneNtfy.hidden=!visible;
+  btnToggleNtfy.setAttribute('aria-expanded',String(visible));
+  btnToggleNtfy.textContent=visible?'Masquer topic':'Topic ntfy';
+}
+appliquerEtatNtfy(false);
+btnToggleNtfy.onclick=()=>appliquerEtatNtfy(ligneNtfy.hidden);
 
 function lireCodeInitial(){
   const p=new URLSearchParams(location.search).get('profil');
@@ -167,6 +178,7 @@ async function chargerProfil(code,{creer=false}={}){
         topicInput.value=topicSaisi;
       }
       await enregistrerTopicProfil(propre,topicSaisi);
+      appliquerEtatNtfy(true);
     }
     const data=await rpc('lire_profil',{p_code:propre});
     if(data&&data.existe){
