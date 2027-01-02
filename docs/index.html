@@ -76,7 +76,7 @@ a{color:var(--lien);font-weight:600}
 <div class="filtres-ligne">
   <input id="q" type="search" placeholder="Ville, discipline, date" aria-label="Rechercher">
   <select id="dep" aria-label="Région"></select>
-  <select id="rayon" aria-label="Distance depuis Vitry-sur-Seine"><option value="">Toutes les distances</option><option value="25">À moins de 25 km de Vitry</option><option value="50">À moins de 50 km de Vitry</option><option value="100">À moins de 100 km de Vitry</option><option value="200">À moins de 200 km de Vitry</option><option value="400">À moins de 400 km de Vitry</option></select>
+  <select id="rayon" aria-label="Distance depuis Vitry-sur-Seine"><option value="">Distances (toutes)</option><option value="25">&lt; 25 km</option><option value="50">&lt; 50 km</option><option value="100">&lt; 100 km</option><option value="200">&lt; 200 km</option><option value="400">&lt; 400 km</option></select>
 </div>
 <nav id="onglets" aria-label="Disciplines"></nav>
 <button id="vue">Voir la carte</button>
@@ -95,9 +95,12 @@ const DOM_TOM=new Set(['971','972','973','974','975','976','977','978','986','98
 const depCode=v=>String(v||'').trim().toUpperCase();
 const estMetropole=v=>{const c=depCode(v);return c!==''&&!DOM_TOM.has(c)};
 
-let tous=[], choix='Tous', page=1;
+let tous=[], choix='Disciplines (toutes)', page=1;
 const PAR_PAGE=20;
-try{choix=localStorage.getItem('discipline')||'Tous'}catch(e){}
+try{
+  const saved=localStorage.getItem('discipline')||'';
+  choix=(!saved||saved==='Tous'||saved==='Toutes les disciplines')?'Disciplines (toutes)':saved;
+}catch(e){}
 
 const nettoyerCode=v=>(v||'').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,40);
 const nettoyerTopic=v=>(v||'').trim().replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80);
@@ -294,7 +297,7 @@ document.getElementById('btn-vider-alertes').onclick=async()=>{
   }
 };
 
-const ONGLETS=[['Tous',/./],['Salle 18 m',/18 ?m|salle/i],['Extérieur',/extérieur|\bTAE/i],['Campagne',/campagne/i],['3D',/\b3d\b/i],['Nature',/nature/i],['Beursault',/beursault/i],['Loisirs et jeunes',/loisir|jeunes|poussin|débutant/i]];
+const ONGLETS=[['Disciplines (toutes)',/./],['Salle 18 m',/18 ?m|salle/i],['Extérieur',/extérieur|\bTAE/i],['Campagne',/campagne/i],['3D',/\b3d\b/i],['Nature',/nature/i],['Beursault',/beursault/i],['Loisirs et jeunes',/loisir|jeunes|poussin|débutant/i]];
 const classe=(m,nom)=>{if(nom==='Alertes')return m.ids.some(i=>suivis.has(i));
   const t=m.discipline||m.titre;
   if(nom==='Autres')return !ONGLETS.slice(1).some(o=>o[1].test(t));
@@ -306,7 +309,7 @@ function onglets(){
     bAlerte.textContent='🔔 ('+nbAlertes+')';
     bAlerte.setAttribute('aria-pressed',choix==='Alertes');
     bAlerte.onclick=()=>{
-      choix=(choix==='Alertes')?'Tous':'Alertes';
+      choix=(choix==='Alertes')?'Disciplines (toutes)':'Alertes';
       page=1;
       try{localStorage.setItem('discipline',choix)}catch(e){}
       onglets();
@@ -363,7 +366,7 @@ const dep=document.getElementById('dep');
 function departements(){
   let garde=dep.value;try{garde=garde||localStorage.getItem('region')||''}catch(e){}
   const noms=Object.keys(REGIONS).sort((x,y)=>x.localeCompare(y,'fr'));
-  dep.replaceChildren(new Option('Toutes les régions',''),...noms.map(n=>new Option(n,n)));
+  dep.replaceChildren(new Option('Régions (toutes)',''),...noms.map(n=>new Option(n,n)));
   dep.value=noms.includes(garde)?garde:'';
 }
 dep.onchange=()=>{page=1;try{localStorage.setItem('region',dep.value)}catch(e){}afficher()};
