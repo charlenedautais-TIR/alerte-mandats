@@ -237,8 +237,7 @@ function dessiner(res){
       const b=el('button',estSuivi(m)?'Alerte ✓':'Alerte');b.onclick=()=>{basculer(m);b.textContent=estSuivi(m)?'Alerte ✓':'Alerte'};
       p.append(b);bulle.append(p);
     });
-    L.circleMarker(liste[0].position,{radius:7,color:'#14231c',weight:1,fillColor:liste.some(m=>m.mandat)?'#e0342f':'#f2c500',fillOpacity:.9}).bindPopup(bulle).addTo(points);
-  });
+  L.circleMarker(liste[0].position,{radius:7,color:'#14231c',weight:1,fillColor:liste.some(m=>m.mandat)?'#198754':'#e0342f',fillOpacity:.9}).bindPopup(bulle).addTo(points);  });
 }
 vue.onclick=()=>{
   zoneCarte.hidden=!zoneCarte.hidden;document.getElementById('liste').hidden=!zoneCarte.hidden;
