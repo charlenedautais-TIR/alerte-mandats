@@ -416,7 +416,7 @@ function dessiner(res){
       const mention=/annul[ée]/i.test(texteSource)?' (Annulé)':/report[ée]/i.test(texteSource)?' (Reporté)':'';
       const d=jour(m);
       const dateCourte=d.j?(d.j+' '+d.mo):m.date;
-      const p=el('p',ville(m)+mention+', '+(m.discipline||'discipline non précisée')+', '+dateCourte);
+      const p=el('p',dateCourte+' - '+ville(m)+mention+' - '+(m.discipline||'discipline non précisée'));
       const acts=document.createElement('div');acts.className='actions';
       const b=boutonAlerte(m,()=>{
         basculer(m);
