@@ -526,7 +526,6 @@ function fiche(m){
   const texteSource=(m.titre+' '+m.date+' '+m.discipline+' '+(m.statut||'')).toLowerCase();
   const mention=/annul[ée]/i.test(texteSource)?' (Annulé)':/report[ée]/i.test(texteSource)?' (Reporté)':'';
   corps.append(el('h2',ville(m)+mention),el('p',lieu(m)),el('p',m.discipline||'Discipline non précisée'),el('p',distance(m)));
-  if(!m.mandat)corps.append(el('p','Mandat pas encore disponible'));
   const b=boutonAlerte(m,()=>basculer(m));
   actions.append(b);
   m.mandats.forEach(x=>lien(actions,x.nom,x.url,'bouton','📄'));
