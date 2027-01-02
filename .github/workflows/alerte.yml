@@ -18,17 +18,6 @@ jobs:
           python-version: "3.12"
 
       - run: pip install requests beautifulsoup4
-jobs:
-  verifier:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - run: pip install requests beautifulsoup4
 
       - name: Vérifier SUPABASE_URL
         env:
@@ -49,13 +38,6 @@ jobs:
               raise SystemExit("SUPABASE_URL invalide ou mal formée (attendu: https://<projet>.supabase.co)")
           EOF
 
-      - name: Vérifier les mandats et envoyer les alertes
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-          # ...
-        run: python alerte.py
-        
       - name: Vérifier les mandats et envoyer les alertes
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
