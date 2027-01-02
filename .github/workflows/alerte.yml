@@ -19,7 +19,7 @@ jobs:
 
       - run: pip install requests beautifulsoup4
 
-      - name: Vérifier SUPABASE_URL
+      - name: Vérifier SUPABASE_URL et la clé
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
@@ -31,11 +31,18 @@ jobs:
           raw = os.environ.get("SUPABASE_URL", "")
           clean = raw.strip().rstrip("/")
           parsed = urlparse(clean)
-          key_len = len((os.environ.get("SUPABASE_SERVICE_KEY") or "").strip())
+          key_raw = os.environ.get("SUPABASE_SERVICE_KEY", "")
+          key_clean = key_raw.strip()
 
-          print(f"raw_len={len(raw)} clean_len={len(clean)} scheme={parsed.scheme!r} host={parsed.netloc!r} key_len={key_len}")
+          print(
+              f"raw_len={len(raw)} clean_len={len(clean)} "
+              f"scheme={parsed.scheme!r} host={parsed.netloc!r} "
+              f"key_len={len(key_clean)} key_has_ws={key_raw != key_clean}"
+          )
           if parsed.scheme != "https" or not parsed.netloc or raw != clean:
               raise SystemExit("SUPABASE_URL invalide ou mal formée (attendu: https://<projet>.supabase.co)")
+          if not key_clean:
+              raise SystemExit("SUPABASE_SERVICE_KEY manquante")
           EOF
 
       - name: Vérifier les mandats et envoyer les alertes
