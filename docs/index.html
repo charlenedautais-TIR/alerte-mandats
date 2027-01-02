@@ -47,7 +47,7 @@ a{color:var(--lien);font-weight:600}
       <option value="creer">Créer mon compte</option>
     </select>
     <button id="valider-profil" type="button">OK</button>
-    <button id="btn-alertes" type="button" aria-pressed="false">Mes alertes (0)</button>
+    <button id="btn-alertes" type="button" aria-pressed="false" aria-label="Mes alertes" title="Mes alertes">🔔 (0)</button>
     <button id="toggle-ntfy" type="button" aria-expanded="false" hidden>Topic ntfy</button>
   </div>
   <div class="ligne-ntfy" hidden>
@@ -263,7 +263,7 @@ function onglets(){
   const nbAlertes=tous.filter(m=>classe(m,'Alertes')).length;
   const bAlerte=document.getElementById('btn-alertes');
   if(bAlerte){
-    bAlerte.textContent='Mes alertes ('+nbAlertes+')';
+    bAlerte.textContent='🔔 ('+nbAlertes+')';
     bAlerte.setAttribute('aria-pressed',choix==='Alertes');
     bAlerte.onclick=()=>{
       choix=(choix==='Alertes')?'Tous':'Alertes';
