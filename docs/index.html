@@ -30,6 +30,7 @@ a{color:var(--lien);font-weight:600}
 #profil-box{background:var(--carte);border:1px solid var(--trait);border-radius:16px;padding:12px;margin:0 0 12px}
 #profil-box .ligne{display:flex;gap:8px;flex-wrap:wrap}
 #profil-box input{flex:1 1 180px;margin-bottom:0}
+#profil-box .ligne-ntfy{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 #profil-box .ligne-alerte{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap}
 #profil-box #profil-etat{margin:0;flex:1 1 200px;font-size:14px}
 #btn-alertes{min-height:38px;padding:0 12px;font-size:15px}
@@ -45,6 +46,10 @@ a{color:var(--lien);font-weight:600}
     <button id="charger-profil" type="button">Charger</button>
     <button id="creer-profil" type="button">Créer mon code</button>
     <button id="copier-lien" type="button">Copier mon lien</button>
+  </div>
+  <div class="ligne-ntfy">
+    <input id="ntfy-topic" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Topic ntfy (ex. mandats-arc-vitry-8k4m9z)" aria-label="Topic ntfy">
+    <button id="enregistrer-ntfy" type="button">Enregistrer topic</button>
   </div>
   <div class="ligne-alerte">
     <p id="profil-etat">Chargement du profil…</p>
@@ -75,6 +80,8 @@ const PAR_PAGE=20;
 try{choix=localStorage.getItem('discipline')||'Tous'}catch(e){}
 
 const nettoyerCode=v=>(v||'').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,40);
+const nettoyerTopic=v=>(v||'').trim().replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80);
+
 function lireCodeInitial(){
   const p=new URLSearchParams(location.search).get('profil');
   if(p&&nettoyerCode(p))return nettoyerCode(p);
@@ -84,8 +91,11 @@ let profilCode=lireCodeInitial();
 let suivis=new Set();
 
 const cleCache=code=>'suivis_'+(code||'invite');
+const cleTopic=code=>'ntfy_topic_'+(code||'invite');
 function lireCache(code){try{return new Set(JSON.parse(localStorage.getItem(cleCache(code))||'[]'))}catch(e){return new Set()}}
 function sauverCache(code,set){try{localStorage.setItem(cleCache(code),JSON.stringify([...set]))}catch(e){}}
+function lireTopicCache(code){try{return localStorage.getItem(cleTopic(code))||''}catch(e){return ''}}
+function sauverTopicCache(code,topic){try{if(topic)localStorage.setItem(cleTopic(code),topic);else localStorage.removeItem(cleTopic(code))}catch(e){}}
 function etatProfil(txt){document.getElementById('profil-etat').textContent=txt}
 
 function mettreUrlProfil(code){
@@ -106,15 +116,23 @@ async function rpc(nom,params){
   return txt?JSON.parse(txt):null;
 }
 
+async function enregistrerTopicProfil(code,topic){
+  const propreTopic=nettoyerTopic(topic);
+  sauverTopicCache(code,propreTopic);
+  await rpc('enregistrer_profil',{p_code:code,p_ntfy_topic:propreTopic||null});
+}
+
 async function chargerProfil(code,{creer=false}={}){
   const propre=nettoyerCode(code);
   const input=document.getElementById('code-profil');
+  const topicInput=document.getElementById('ntfy-topic');
   input.value=propre;
   if(!propre){
     profilCode='';
     try{localStorage.removeItem('profil_code')}catch(e){}
     mettreUrlProfil('');
     suivis=lireCache('');
+    topicInput.value=lireTopicCache('');
     etatProfil('Mode local : créez un code pour synchroniser vos alertes sur vos appareils.');
     onglets();if(zoneCarte.hidden)afficher();
     return;
@@ -123,18 +141,25 @@ async function chargerProfil(code,{creer=false}={}){
   try{localStorage.setItem('profil_code',propre)}catch(e){}
   mettreUrlProfil(propre);
   suivis=lireCache(propre);
+  topicInput.value=lireTopicCache(propre);
   onglets();if(zoneCarte.hidden)afficher();
 
   if(!sbPret()){etatProfil('Profil « '+propre+' » en cache local (Supabase à renseigner).');return}
   try{
-    if(creer)await rpc('enregistrer_profil',{p_code:propre});
+    const topicSaisi=nettoyerTopic(topicInput.value);
+    if(creer)await enregistrerTopicProfil(propre,topicSaisi);
     const data=await rpc('lire_profil',{p_code:propre});
     if(data&&data.existe){
       suivis=new Set(Array.isArray(data.ids)?data.ids:[]);
       sauverCache(propre,suivis);
+      const topicServeur=nettoyerTopic(data.ntfy_topic||'');
+      if(topicServeur){
+        topicInput.value=topicServeur;
+        sauverTopicCache(propre,topicServeur);
+      }
       etatProfil('Profil « '+propre+' » synchronisé ('+suivis.size+' alerte(s)).');
     }else if(creer){
-      await rpc('enregistrer_profil',{p_code:propre});
+      await enregistrerTopicProfil(propre,topicSaisi);
       etatProfil('Nouveau profil « '+propre+' » créé.');
     }else{
       etatProfil('Profil « '+propre+' » introuvable sur le serveur — cliquez sur « Créer mon code » pour l’enregistrer.');
@@ -156,6 +181,30 @@ document.getElementById('charger-profil').onclick=()=>chargerProfil(document.get
 document.getElementById('creer-profil').onclick=()=>{
   const saisi=nettoyerCode(document.getElementById('code-profil').value);
   chargerProfil(saisi||genererCode(),{creer:true});
+};
+document.getElementById('enregistrer-ntfy').onclick=async e=>{
+  const input=document.getElementById('ntfy-topic');
+  const propreTopic=nettoyerTopic(input.value);
+  input.value=propreTopic;
+  if(!profilCode){
+    etatProfil('Créez ou chargez d’abord un code profil avant d’enregistrer le topic.');
+    return;
+  }
+  sauverTopicCache(profilCode,propreTopic);
+  if(!sbPret()){
+    etatProfil('Topic enregistré en cache local (Supabase non configuré).');
+    return;
+  }
+  try{
+    await enregistrerTopicProfil(profilCode,propreTopic);
+    etatProfil(propreTopic
+      ? 'Topic ntfy « '+propreTopic+' » enregistré pour « '+profilCode+' ».'
+      : 'Topic ntfy retiré pour « '+profilCode+' ».');
+    const t=e.target.textContent;e.target.textContent='Enregistré';
+    setTimeout(()=>e.target.textContent=t,1500);
+  }catch(err){
+    etatProfil('Erreur lors de l’enregistrement du topic ntfy : réessayez.');
+  }
 };
 document.getElementById('copier-lien').onclick=e=>{
   if(!profilCode){etatProfil('Choisissez ou créez un code avant de copier le lien.');return}
