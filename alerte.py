@@ -151,7 +151,7 @@ class SupabaseClient:
 
 
 def extraire_code_profil(row: dict[str, Any]) -> str:
-    for champ in ("code_profil", "profil_code", "code", "profil", "id"):
+    for champ in ("profil_code", "code_profil", "code", "profil", "id"):
         val = str(row.get(champ) or "").strip()
         if val:
             return val
@@ -272,11 +272,12 @@ def executer(mandats_path: Path, dry_run: bool = False) -> int:
             if code not in abonnes_par_concours[cid]:
                 abonnes_par_concours[cid].append(code)
 
-    etats_par_concours: dict[str, dict[str, Any]] = {}
+    etats_par_cle: dict[tuple[str, str], dict[str, Any]] = {}
     for row in etats_rows:
+        code = extraire_code_profil(row)
         cid = extraire_concours_id(row)
-        if cid:
-            etats_par_concours[cid] = row
+        if code and cid:
+            etats_par_cle[(code, cid)] = row
 
     maintenant = datetime.now(timezone.utc).isoformat()
     mises_a_jour_etats: list[dict[str, Any]] = []
@@ -284,46 +285,42 @@ def executer(mandats_path: Path, dry_run: bool = False) -> int:
 
     for cid, concours in concours_par_id.items():
         nouvelle_empreinte = empreinte_concours(concours)
-        ancien_etat = etats_par_concours.get(cid)
-        ancien_empreinte = str(
-            (ancien_etat or {}).get("empreinte")
-            or (ancien_etat or {}).get("hash")
-            or ""
-        )
-
-        if nouvelle_empreinte == ancien_empreinte:
-            continue
-
         abonnes = abonnes_par_concours.get(cid, [])
-        titre_notif, corps_notif = construire_message(concours, ancien_etat, nouvelle_empreinte)
         mandat_url = str(concours.get("mandat") or "").strip()
 
-        topics_cibles: list[tuple[str, str]] = []
         for code in abonnes:
+            ancien_etat = etats_par_cle.get((code, cid))
+            ancien_empreinte = str(
+                (ancien_etat or {}).get("empreinte")
+                or (ancien_etat or {}).get("hash")
+                or ""
+            )
+            if nouvelle_empreinte == ancien_empreinte:
+                continue
+
+            titre_notif, corps_notif = construire_message(concours, ancien_etat, nouvelle_empreinte)
             topic = topics_par_profil.get(code) or fallback_topic
             if topic:
-                topics_cibles.append((code, topic))
+                if dry_run:
+                    print(f"[DRY-RUN] {code} -> {topic} | {titre_notif} | {concours.get('titre')}")
+                else:
+                    envoyer_ntfy(ntfy_base, topic, titre_notif, corps_notif, click_url=mandat_url)
+                notifications_envoyees += 1
 
-        for code, topic in topics_cibles:
-            if dry_run:
-                print(f"[DRY-RUN] {code} -> {topic} | {titre_notif} | {concours.get('titre')}")
-            else:
-                envoyer_ntfy(ntfy_base, topic, titre_notif, corps_notif, click_url=mandat_url)
-            notifications_envoyees += 1
-
-        mises_a_jour_etats.append(
-            {
-                "concours_id": cid,
-                "empreinte": nouvelle_empreinte,
-                "a_mandat": bool(mandat_url),
-                "mandat_url": mandat_url or None,
-                "statut_detecte": detecter_statut_special(concours),
-                "mis_a_jour_le": maintenant,
-            }
-        )
+            mises_a_jour_etats.append(
+                {
+                    "profil_code": code,
+                    "concours_id": cid,
+                    "empreinte": nouvelle_empreinte,
+                    "a_mandat": bool(mandat_url),
+                    "mandat_url": mandat_url or None,
+                    "statut_detecte": detecter_statut_special(concours),
+                    "mis_a_jour_le": maintenant,
+                }
+            )
 
     if not dry_run and mises_a_jour_etats:
-        sb.upsert_rows("alerte_etats", mises_a_jour_etats, on_conflict="concours_id")
+        sb.upsert_rows("alerte_etats", mises_a_jour_etats, on_conflict="profil_code,concours_id")
 
     print(
         f"Terminé : {len(concours_par_id)} concours métropole, "
